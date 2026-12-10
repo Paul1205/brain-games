@@ -1,9 +1,16 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import { useI18n } from '../../lib/context'
 import { formatTime, recordResult } from '../../lib/stats'
-import { CLUE_BANK } from './clues'
+import { CLUE_BANKS } from './clues'
 import { generateCrossword, type Crossword as CW, type Direction, type PlacedWord } from './engine'
 
 type Cell = { r: number; c: number }
+
+/** Maps a typed character to A–Z, folding diacritics (ș→S, ă→A, ...) as Romanian crosswords do. */
+function toLetter(ch: string): string | null {
+  const plain = ch.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase()
+  return /^[A-Z]$/.test(plain) ? plain : null
+}
 
 function wordAt(cw: CW, cell: Cell, dir: Direction): PlacedWord | undefined {
   return cw.words.find((w) => {
@@ -20,7 +27,10 @@ const cellsOf = (w: PlacedWord): Cell[] =>
   }))
 
 export default function Crossword() {
-  const [cw, setCw] = useState<CW>(() => generateCrossword(CLUE_BANK))
+  const { lang, t } = useI18n()
+  const bank = CLUE_BANKS[lang]
+  const [cw, setCw] = useState<CW>(() => generateCrossword(bank))
+  const [showMistakes, setShowMistakes] = useState(true)
   const [entries, setEntries] = useState<string[][]>(() => cw.grid.map((row) => row.map(() => '')))
   const [cursor, setCursor] = useState<Cell>(() => ({ r: cw.words[0].row, c: cw.words[0].col }))
   const [dir, setDir] = useState<Direction>(cw.words[0].dir)
@@ -52,7 +62,7 @@ export default function Crossword() {
   }, [done, cw, revealed.size, seconds])
 
   const newPuzzle = () => {
-    const next = generateCrossword(CLUE_BANK)
+    const next = generateCrossword(bank)
     setCw(next)
     setEntries(next.grid.map((row) => row.map(() => '')))
     setCursor({ r: next.words[0].row, c: next.words[0].col })
@@ -107,9 +117,10 @@ export default function Crossword() {
   const onKeyDown = (e: KeyboardEvent) => {
     if (e.metaKey || e.ctrlKey || e.altKey) return
     const k = e.key
-    if (/^[a-zA-Z]$/.test(k)) {
+    const letter = k.length === 1 ? toLetter(k) : null
+    if (letter) {
       e.preventDefault()
-      setLetter(cursor, k.toUpperCase())
+      setLetter(cursor, letter)
       step(1)
     } else if (k === 'Backspace') {
       e.preventDefault()
@@ -177,6 +188,12 @@ export default function Crossword() {
     setChecked(new Set())
   }
 
+  /** Runs a toolbar action, then hands keyboard focus back to the grid so typing keeps working. */
+  const act = (fn: () => void) => () => {
+    fn()
+    inputRef.current?.focus({ preventScroll: true })
+  }
+
   const allCells: Cell[] = cw.grid.flatMap((row, r) => row.flatMap((v, c) => (v ? [{ r, c }] : [])))
 
   const clueList = (d: Direction) =>
@@ -199,19 +216,23 @@ export default function Crossword() {
           <span>⏱ {formatTime(seconds)}</span>
         </div>
         <div className="actions">
-          <button onClick={() => check(active ? cellsOf(active) : [])}>Check word</button>
-          <button onClick={() => check(allCells)}>Check puzzle</button>
-          <button onClick={() => reveal([cursor])}>Reveal letter</button>
-          <button onClick={() => reveal(active ? cellsOf(active) : [])}>Reveal word</button>
-          <button onClick={() => reveal(allCells)}>Reveal all</button>
-          <button onClick={newPuzzle}>New puzzle</button>
+          <button onClick={act(() => check(active ? cellsOf(active) : []))}>{t('cw.checkWord')}</button>
+          <button onClick={act(() => check(allCells))}>{t('cw.checkAll')}</button>
+          <button onClick={act(() => reveal([cursor]))}>{t('cw.revealLetter')}</button>
+          <button onClick={act(() => reveal(active ? cellsOf(active) : []))}>{t('cw.revealWord')}</button>
+          <button onClick={act(() => reveal(allCells))}>{t('cw.revealAll')}</button>
+          <button onClick={act(newPuzzle)}>{t('newPuzzle')}</button>
+          <label className="toggle">
+            <input type="checkbox" checked={showMistakes} onChange={(e) => act(() => setShowMistakes(e.target.checked))()} />{' '}
+            {t('highlightMistakes')}
+          </label>
         </div>
       </div>
 
       {active && (
         <div className="current-clue">
           <b>
-            {active.number} {active.dir}
+            {active.number} {t(active.dir === 'across' ? 'cw.across' : 'cw.down')}
           </b>{' '}
           {active.clue}
         </div>
@@ -232,7 +253,7 @@ export default function Crossword() {
                 'cw-cell',
                 cursor.r === r && cursor.c === c ? 'cursor' : '',
                 activeCells.has(k) ? 'in-word' : '',
-                checked.has(k) ? 'wrong' : '',
+                checked.has(k) || (showMistakes && entries[r][c] && entries[r][c] !== v) ? 'wrong' : '',
                 revealed.has(k) ? 'revealed' : '',
               ]
                 .filter(Boolean)
@@ -250,7 +271,7 @@ export default function Crossword() {
         <input
           ref={inputRef}
           className="cw-input"
-          aria-label={active ? `${active.number} ${active.dir}: ${active.clue}` : 'Crossword input'}
+          aria-label={active ? `${active.number} ${t(active.dir === 'across' ? 'cw.across' : 'cw.down')}: ${active.clue}` : t('cw.input')}
           autoCapitalize="characters"
           autoComplete="off"
           autoCorrect="off"
@@ -258,9 +279,9 @@ export default function Crossword() {
           value=""
           onKeyDown={onKeyDown}
           onChange={(e) => {
-            const ch = e.target.value.slice(-1)
-            if (/^[a-zA-Z]$/.test(ch)) {
-              setLetter(cursor, ch.toUpperCase())
+            const letter = toLetter(e.target.value.slice(-1))
+            if (letter) {
+              setLetter(cursor, letter)
               step(1)
             }
           }}
@@ -268,11 +289,11 @@ export default function Crossword() {
       </div>
         <div className="clues">
           <div>
-            <h3>Across</h3>
+            <h3>{t('cw.across')}</h3>
             <ol>{clueList('across')}</ol>
           </div>
           <div>
-            <h3>Down</h3>
+            <h3>{t('cw.down')}</h3>
             <ol>{clueList('down')}</ol>
           </div>
         </div>
@@ -280,8 +301,8 @@ export default function Crossword() {
 
       {done && (
         <div className="banner success">
-          {revealed.size ? 'Puzzle complete (with some help).' : `Solved in ${formatTime(seconds)}!`}{' '}
-          <button onClick={newPuzzle}>New puzzle</button>
+          {revealed.size ? t('cw.helped') : t('cw.solved', { time: formatTime(seconds) })}{' '}
+          <button onClick={newPuzzle}>{t('newPuzzle')}</button>
         </div>
       )}
     </div>

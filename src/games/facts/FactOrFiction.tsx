@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useI18n } from '../../lib/context'
 import { sample } from '../../lib/random'
 import { getStats, recordResult } from '../../lib/stats'
 import { FACT_CARDS } from './facts'
@@ -6,6 +7,7 @@ import { FACT_CARDS } from './facts'
 const ROUND = 10
 
 export default function FactOrFiction() {
+  const { lang, t } = useI18n()
   const [cards, setCards] = useState(() => sample(FACT_CARDS, ROUND))
   const [index, setIndex] = useState(0)
   const [guess, setGuess] = useState<boolean | null>(null)
@@ -41,8 +43,7 @@ export default function FactOrFiction() {
   }
 
   if (finished) {
-    const verdict =
-      score === ROUND ? 'Flawless. Nobody fools you.' : score >= 8 ? 'Sharp instincts.' : score >= 5 ? 'Not bad — a few myths got you.' : 'The myths won this round.'
+    const verdict = score === ROUND ? t('facts.v10') : score >= 8 ? t('facts.v8') : score >= 5 ? t('facts.v5') : t('facts.v0')
     return (
       <div className="game facts">
         <div className="result-card">
@@ -50,33 +51,32 @@ export default function FactOrFiction() {
             {score}/{ROUND}
           </h2>
           <p>{verdict}</p>
-          <p className="muted">Best: {best}/{ROUND}</p>
-          <button onClick={restart}>Play again</button>
+          <p className="muted">{t('facts.best', { b: best, n: ROUND })}</p>
+          <button onClick={restart}>{t('playAgain')}</button>
         </div>
       </div>
     )
   }
 
+  const [statement, explanation] = card[lang]
   const right = guess !== null && guess === card.isFact
   return (
     <div className="game facts">
       <div className="toolbar">
         <div className="meta">
-          <span>
-            Card {index + 1}/{cards.length}
-          </span>
-          <span>Score: {score}</span>
+          <span>{t('facts.card', { i: index + 1, n: cards.length })}</span>
+          <span>{t('score', { n: score })}</span>
         </div>
       </div>
       <div className={`fact-card ${guess === null ? '' : right ? 'correct' : 'incorrect'}`}>
-        <p className="statement">“{card.statement}”</p>
+        <p className="statement">{lang === 'ro' ? `„${statement}”` : `“${statement}”`}</p>
         {guess !== null && (
           <div className="reveal">
             <p className="verdict">
-              {right ? '✅' : '❌'} It's <b>{card.isFact ? 'a fact' : 'fiction'}</b>.
+              {right ? '✅' : '❌'} <b>{t(card.isFact ? 'facts.isFact' : 'facts.isFiction')}</b>
             </p>
             <p className="explanation">
-              <span className="star">★</span> {card.explanation}
+              <span className="star">★</span> {explanation}
             </p>
           </div>
         )}
@@ -84,16 +84,16 @@ export default function FactOrFiction() {
       {guess === null ? (
         <div className="options two">
           <button className="option fact-btn" onClick={() => answer(true)}>
-            Fact
+            {t('facts.fact')}
           </button>
           <button className="option fiction-btn" onClick={() => answer(false)}>
-            Fiction
+            {t('facts.fiction')}
           </button>
         </div>
       ) : (
         <div className="feedback">
           <button onClick={next} autoFocus>
-            {index + 1 >= cards.length ? 'See results' : 'Next card'}
+            {index + 1 >= cards.length ? t('seeResults') : t('facts.next')}
           </button>
         </div>
       )}

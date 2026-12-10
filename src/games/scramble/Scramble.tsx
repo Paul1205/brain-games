@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useI18n } from '../../lib/context'
+import type { Lang } from '../../lib/strings'
 import { sample, shuffle } from '../../lib/random'
 import { getStats, recordResult } from '../../lib/stats'
-import { CLUE_BANK } from '../crossword/clues'
+import { CLUE_BANKS } from '../crossword/clues'
 
 const ROUND = 10
-const POOL = CLUE_BANK.filter((e) => e.answer.length >= 4)
 
 function scramble(word: string): string {
   if (new Set(word).size < 2) return word
@@ -13,12 +14,17 @@ function scramble(word: string): string {
   return s
 }
 
-function makeRound() {
-  return sample(POOL, ROUND).map((e) => ({ ...e, scrambled: scramble(e.answer) }))
+function makeRound(lang: Lang) {
+  const pool = CLUE_BANKS[lang].filter((e) => e.answer.length >= 4)
+  return sample(pool, ROUND).map((e) => ({ ...e, scrambled: scramble(e.answer) }))
 }
 
+/** Uppercase A–Z only; diacritics are folded (ș→S) since answers are written without them. */
+const clean = (v: string) => v.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-zA-Z]/g, '').toUpperCase()
+
 export default function Scramble() {
-  const [words, setWords] = useState(makeRound)
+  const { lang, t } = useI18n()
+  const [words, setWords] = useState(() => makeRound(lang))
   const [index, setIndex] = useState(0)
   const [guess, setGuess] = useState('')
   const [hints, setHints] = useState(0) // letters revealed for current word
@@ -69,7 +75,7 @@ export default function Scramble() {
   }
 
   const restart = () => {
-    setWords(makeRound())
+    setWords(makeRound(lang))
     setIndex(0)
     setGuess('')
     setHints(0)
@@ -83,9 +89,9 @@ export default function Scramble() {
     return (
       <div className="game scramble">
         <div className="result-card">
-          <h2>{score} points</h2>
-          <p className="muted">Best: {Math.max(score, getStats('scramble').bestScore ?? 0)} (max {ROUND * 10})</p>
-          <button onClick={restart}>Play again</button>
+          <h2>{t('points', { n: score })}</h2>
+          <p className="muted">{t('scr.best', { b: Math.max(score, getStats('scramble').bestScore ?? 0), m: ROUND * 10 })}</p>
+          <button onClick={restart}>{t('playAgain')}</button>
         </div>
       </div>
     )
@@ -95,13 +101,11 @@ export default function Scramble() {
     <div className="game scramble">
       <div className="toolbar">
         <div className="meta">
-          <span>
-            Word {index + 1}/{words.length}
-          </span>
-          <span>Score: {score}</span>
+          <span>{t('scr.word', { i: index + 1, n: words.length })}</span>
+          <span>{t('score', { n: score })}</span>
         </div>
       </div>
-      <div className="tiles" aria-label={`Scrambled letters: ${w.scrambled.split('').join(' ')}`}>
+      <div className="tiles" aria-label={t('scr.letterList', { l: w.scrambled.split('').join(' ') })}>
         {(status === 'playing' ? w.scrambled : w.answer).split('').map((ch, i) => (
           <span key={i} className={`tile ${status !== 'playing' ? 'solved' : ''}`}>
             {ch}
@@ -116,31 +120,31 @@ export default function Scramble() {
             <input
               ref={inputRef}
               value={guess}
-              onChange={(e) => setGuess(e.target.value.replace(/[^a-zA-Z]/g, '').toUpperCase())}
+              onChange={(e) => setGuess(clean(e.target.value))}
               maxLength={w.answer.length}
-              placeholder={`${w.answer.length} letters`}
+              placeholder={t('scr.letters', { n: w.answer.length })}
               autoComplete="off"
               autoCorrect="off"
               spellCheck={false}
-              aria-label="Your answer"
+              aria-label={t('scr.answer')}
             />
-            <button type="submit">Guess</button>
+            <button type="submit">{t('scr.guess')}</button>
           </form>
           <div className="actions">
             <button onClick={() => setShowClue(true)} disabled={showClue}>
-              Show clue (−2)
+              {t('scr.showClue')}
             </button>
             <button onClick={revealLetter} disabled={hints >= w.answer.length - 1}>
-              Reveal letter (−2)
+              {t('scr.revealLetter')}
             </button>
-            <button onClick={() => setStatus('skipped')}>Give up</button>
+            <button onClick={() => setStatus('skipped')}>{t('scr.giveUp')}</button>
           </div>
         </>
       ) : (
         <div className="feedback">
-          <p>{status === 'solved' ? '✅ Nice!' : `The word was ${w.answer}.`}</p>
+          <p>{status === 'solved' ? t('scr.nice') : t('scr.was', { w: w.answer })}</p>
           <button onClick={next} autoFocus>
-            {index + 1 >= words.length ? 'See results' : 'Next word'}
+            {index + 1 >= words.length ? t('seeResults') : t('scr.next')}
           </button>
         </div>
       )}

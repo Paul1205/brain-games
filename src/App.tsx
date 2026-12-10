@@ -4,27 +4,31 @@ import FactOrFiction from './games/facts/FactOrFiction'
 import Scramble from './games/scramble/Scramble'
 import Sudoku from './games/sudoku/Sudoku'
 import Trivia from './games/trivia/Trivia'
+import HowToPlay from './lib/HowToPlay'
+import { useI18n } from './lib/context'
+import { LanguageSelector } from './lib/i18n'
 import { getStats, type GameId } from './lib/stats'
 
 interface GameDef {
   id: GameId
-  title: string
   emoji: string
-  blurb: string
   component: ComponentType
+  /** Content depends on the language (word banks), so switching language starts a new game. */
+  restartOnLanguageChange?: boolean
 }
 
 const GAMES: GameDef[] = [
-  { id: 'sudoku', title: 'Sudoku', emoji: '🔢', blurb: 'Fresh puzzles every time, four difficulties, pencil marks and hints.', component: Sudoku },
-  { id: 'crossword', title: 'Crossword', emoji: '✏️', blurb: 'A new criss-cross grid built from scratch for every game.', component: Crossword },
-  { id: 'trivia', title: 'Trivia', emoji: '🧠', blurb: 'Ten timed questions across six categories. Speed and streaks score big.', component: Trivia },
-  { id: 'facts', title: 'Fact or Fiction', emoji: '★', blurb: 'Surprising truths vs. famous myths — and you learn why after every card.', component: FactOrFiction },
-  { id: 'scramble', title: 'Word Scramble', emoji: '🔤', blurb: 'Unscramble the letters. Clues and hints cost points.', component: Scramble },
+  { id: 'sudoku', emoji: '🔢', component: Sudoku },
+  { id: 'crossword', emoji: '✏️', component: Crossword, restartOnLanguageChange: true },
+  { id: 'trivia', emoji: '🧠', component: Trivia },
+  { id: 'facts', emoji: '★', component: FactOrFiction },
+  { id: 'scramble', emoji: '🔤', component: Scramble, restartOnLanguageChange: true },
 ]
 
 const route = () => window.location.hash.replace(/^#\/?/, '') as GameId | ''
 
 export default function App() {
+  const { lang, t } = useI18n()
   const [current, setCurrent] = useState(route)
 
   useEffect(() => {
@@ -34,10 +38,11 @@ export default function App() {
   }, [])
 
   const game = GAMES.find((g) => g.id === current)
+  const title = game ? t(`game.${game.id}`) : null
 
   useEffect(() => {
-    document.title = game ? `${game.title} · Brain Games` : 'Brain Games'
-  }, [game])
+    document.title = title ? `${title} · Brain Games` : 'Brain Games'
+  }, [title])
 
   if (game) {
     const Game = game.component
@@ -45,14 +50,16 @@ export default function App() {
       <div className="app">
         <header className="topbar">
           <a href="#/" className="back">
-            ← All games
+            {t('allGames')}
           </a>
           <h1>
-            <span aria-hidden>{game.emoji}</span> {game.title}
+            <span aria-hidden>{game.emoji}</span> {title}
           </h1>
+          <LanguageSelector />
         </header>
+        <HowToPlay game={game.id} />
         <main>
-          <Game key={game.id} />
+          <Game key={game.restartOnLanguageChange ? `${game.id}-${lang}` : game.id} />
         </main>
       </div>
     )
@@ -60,9 +67,12 @@ export default function App() {
 
   return (
     <div className="app">
+      <div className="hub-lang">
+        <LanguageSelector />
+      </div>
       <header className="hero">
         <h1>Brain Games</h1>
-        <p>Puzzles, trivia and word games. No account, no ads — progress is saved in your browser.</p>
+        <p>{t('tagline')}</p>
       </header>
       <main className="hub">
         {GAMES.map((g) => {
@@ -72,11 +82,13 @@ export default function App() {
               <span className="emoji" aria-hidden>
                 {g.emoji}
               </span>
-              <h2>{g.title}</h2>
-              <p>{g.blurb}</p>
+              <h2>{t(`game.${g.id}`)}</h2>
+              <p>{t(`blurb.${g.id}`)}</p>
               {s.played > 0 && (
                 <span className="card-stats">
-                  {g.id === 'sudoku' || g.id === 'crossword' ? `${s.won} solved` : `${s.played} played · best ${s.bestScore ?? 0}`}
+                  {g.id === 'sudoku' || g.id === 'crossword'
+                    ? t('cardSolved', { n: s.won })
+                    : t('cardPlayed', { n: s.played, b: s.bestScore ?? 0 })}
                 </span>
               )}
             </a>

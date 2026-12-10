@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useI18n } from '../../lib/context'
 import { formatTime, getStats, recordResult } from '../../lib/stats'
 import { boxOf, colOf, findConflicts, generatePuzzle, rowOf, type Difficulty, type Puzzle } from './engine'
 
@@ -28,6 +29,7 @@ function newState(difficulty: Difficulty): State {
 }
 
 export default function Sudoku() {
+  const { t } = useI18n()
   const [difficulty, setDifficulty] = useState<Difficulty>('easy')
   const [s, setS] = useState<State>(() => newState('easy'))
   const [selected, setSelected] = useState<number | null>(null)
@@ -142,21 +144,21 @@ export default function Sudoku() {
   return (
     <div className="game sudoku">
       <div className="toolbar">
-        <div className="segmented" role="group" aria-label="Difficulty">
+        <div className="segmented" role="group" aria-label={t('sudoku.difficulty')}>
           {DIFFICULTIES.map((d) => (
             <button key={d} className={d === difficulty ? 'active' : ''} onClick={() => start(d)}>
-              {d}
+              {t(`sudoku.${d}`)}
             </button>
           ))}
         </div>
         <div className="meta">
           <span>⏱ {formatTime(s.seconds)}</span>
-          <span>Mistakes: {s.mistakes}</span>
-          {best !== undefined && <span>Best: {formatTime(best)}</span>}
+          <span>{t('sudoku.mistakes', { n: s.mistakes })}</span>
+          {best !== undefined && <span>{t('best', { b: formatTime(best) })}</span>}
         </div>
       </div>
 
-      <div className="sudoku-board" role="grid" aria-label="Sudoku board">
+      <div className="sudoku-board" role="grid" aria-label={t('sudoku.board')}>
         {s.values.map((v, i) => {
           const sel = selected
           const related =
@@ -175,7 +177,7 @@ export default function Sudoku() {
             .filter(Boolean)
             .join(' ')
           return (
-            <button key={i} className={cls} onClick={() => setSelected(i)} aria-label={`Row ${rowOf(i) + 1} column ${colOf(i) + 1}${v ? `, ${v}` : ', empty'}`}>
+            <button key={i} className={cls} onClick={() => setSelected(i)} aria-label={`${t('sudoku.cell', { r: rowOf(i) + 1, c: colOf(i) + 1 })}, ${v || t('sudoku.empty')}`}>
               {v ? (
                 v
               ) : s.notes[i] ? (
@@ -192,28 +194,27 @@ export default function Sudoku() {
 
       <div className="numpad">
         {Array.from({ length: 9 }, (_, d) => d + 1).map((d) => (
-          <button key={d} onClick={() => input(d)} disabled={digitCounts[d] >= 9} title={`${9 - digitCounts[d]} left`}>
+          <button key={d} onClick={() => input(d)} disabled={digitCounts[d] >= 9} title={t('sudoku.left', { n: 9 - digitCounts[d] })}>
             {d}
           </button>
         ))}
       </div>
       <div className="actions">
-        <button onClick={() => input(0)}>Erase</button>
+        <button onClick={() => input(0)}>{t('sudoku.erase')}</button>
         <button className={noteMode ? 'active' : ''} onClick={() => setNoteMode((m) => !m)}>
-          Notes {noteMode ? 'on' : 'off'} <kbd>N</kbd>
+          {t(noteMode ? 'sudoku.notesOn' : 'sudoku.notesOff')} <kbd>N</kbd>
         </button>
-        <button onClick={hint}>Hint</button>
+        <button onClick={hint}>{t('sudoku.hint')}</button>
         <label className="toggle">
-          <input type="checkbox" checked={showMistakes} onChange={(e) => setShowMistakes(e.target.checked)} /> Highlight mistakes
+          <input type="checkbox" checked={showMistakes} onChange={(e) => setShowMistakes(e.target.checked)} /> {t('highlightMistakes')}
         </label>
-        <button onClick={() => start(difficulty)}>New puzzle</button>
+        <button onClick={() => start(difficulty)}>{t('newPuzzle')}</button>
       </div>
 
       {s.done && (
         <div className="banner success">
-          Solved in {formatTime(s.seconds)} with {s.mistakes} mistake{s.mistakes === 1 ? '' : 's'}
-          {s.hintsUsed ? ` and ${s.hintsUsed} hint${s.hintsUsed === 1 ? '' : 's'}` : ''}!{' '}
-          <button onClick={() => start(difficulty)}>Play again</button>
+          {t('sudoku.solved', { time: formatTime(s.seconds), m: s.mistakes, h: s.hintsUsed })}{' '}
+          <button onClick={() => start(difficulty)}>{t('playAgain')}</button>
         </div>
       )}
     </div>

@@ -1,5 +1,7 @@
 # Brain Games
 
+**Play it:** https://paul1205.github.io/brain-games/
+
 A collection of browser games — no account, no backend, no ads. Progress and best scores are stored in `localStorage`.
 
 | Game | What it does |

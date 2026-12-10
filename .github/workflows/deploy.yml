@@ -1,8 +1,10 @@
 name: Deploy to GitHub Pages
 
-# Manual trigger. First enable Pages: Settings → Pages → Source: "GitHub Actions".
-# (Pages on a private repo requires a paid GitHub plan.)
+# Deploys on every push to main (and on manual run).
+# One-time setup: Settings → Pages → Source: "GitHub Actions".
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -16,6 +18,8 @@ concurrency:
 
 jobs:
   deploy:
+    # Skip while the repo is private (Pages on private repos needs a paid plan).
+    if: ${{ !github.event.repository.private }}
     runs-on: ubuntu-latest
     environment:
       name: github-pages

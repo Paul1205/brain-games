@@ -38,4 +38,4 @@ npm run build    # static site in dist/
 
 ## Deploy
 
-The build is a static site (`base: './'`), so it can be hosted anywhere. For GitHub Pages: Settings → Pages → Source **GitHub Actions**, then run the **Deploy to GitHub Pages** workflow.
+The build is a static site (`base: './'`), so it can be hosted anywhere. GitHub Pages: make the repo public, set Settings → Pages → Source to **GitHub Actions**, and every push to `main` deploys to https://paul1205.github.io/brain-games/.

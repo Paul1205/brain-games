@@ -4,9 +4,15 @@ import DailyBanner from '../../lib/DailyBanner'
 import { clearProgress, dailyRng, dateKey, getDailyResult, loadProgress, saveDailyResult, saveProgress, type DailyResult } from '../../lib/daily'
 import { formatTime, recordResult } from '../../lib/stats'
 import { CLUE_BANKS } from './clues'
+import { dailyMiniIndex, miniPuzzle, randomMiniIndex } from '../mini/mini'
 import { generateCrossword, type Crossword as CW, type Direction, type PlacedWord } from './engine'
 
 type Cell = { r: number; c: number }
+
+/** 'classic': a fresh criss-cross grid every game. 'mini': a dense 5×5 or 6×6 grid from a fixed pool. */
+export type CrosswordVariant = 'classic' | 'mini'
+
+const KEY_ROWS = ['QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM']
 
 /** Maps a typed character to A–Z, folding diacritics (ș→S, ă→A, ...) as Romanian crosswords do. */
 function toLetter(ch: string): string | null {
@@ -27,6 +33,10 @@ const cellsOf = (w: PlacedWord): Cell[] =>
     r: w.row + (w.dir === 'down' ? k : 0),
     c: w.col + (w.dir === 'across' ? k : 0),
   }))
+
+/** Clue order used by Tab and by the auto-jump: across clues first, then down, each by number. */
+const inClueOrder = (words: PlacedWord[]) =>
+  [...words].sort((a, b) => (a.dir === b.dir ? a.number - b.number : a.dir === 'across' ? -1 : 1))
 
 /** What's saved while a daily crossword is in progress, so a reload picks up where you left off. */
 interface Progress {
@@ -50,14 +60,22 @@ function validProgress(cw: CW, p: Progress | undefined): p is Progress {
   )
 }
 
-export default function Crossword({ daily = false }: { daily?: boolean }) {
+export default function Crossword({ daily = false, variant = 'classic' }: { daily?: boolean; variant?: CrosswordVariant }) {
   const { lang, t } = useI18n()
   const bank = CLUE_BANKS[lang]
+  const mini = variant === 'mini'
+  const game = mini ? 'mini' : 'crossword'
   // Daily crosswords differ by language (different word banks), so each language has its own series.
-  const slot = `crossword-${lang}`
+  const slot = `${game}-${lang}`
   const [today] = useState(() => dateKey())
   const [saved] = useState(() => (daily ? getDailyResult(slot, today) : undefined))
-  const [cw, setCw] = useState<CW>(() => generateCrossword(bank, daily ? { rng: dailyRng('crossword', today, lang) } : {}))
+  // which pool puzzle the mini is showing (unused for classic)
+  const [miniIndex, setMiniIndex] = useState(() => (daily ? dailyMiniIndex(lang, today) : randomMiniIndex(lang, today)))
+  const [cw, setCw] = useState<CW>(() =>
+    mini ? miniPuzzle(lang, miniIndex) : generateCrossword(bank, daily ? { rng: dailyRng('crossword', today, lang) } : {}),
+  )
+  // Phones and tablets get an on-screen keyboard instead of the system one, which would cover the grid.
+  const [touch] = useState(() => typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches)
   const [showMistakes, setShowMistakes] = useState(true)
   // today's unfinished daily, if one was saved on this device
   const [progress] = useState(() => {
@@ -83,6 +101,11 @@ export default function Crossword({ daily = false }: { daily?: boolean }) {
   const active = wordAt(cw, cursor, dir) ?? wordAt(cw, cursor, dir === 'across' ? 'down' : 'across')
   const activeCells = useMemo(() => new Set(active ? cellsOf(active).map((x) => `${x.r},${x.c}`) : []), [active])
 
+  // with a physical keyboard you can start typing straight away
+  useEffect(() => {
+    if (!touch) inputRef.current?.focus({ preventScroll: true })
+  }, [touch])
+
   useEffect(() => {
     if (done) return
     const t = setInterval(() => setSeconds((x) => x + 1), 1000)
@@ -94,10 +117,10 @@ export default function Crossword({ daily = false }: { daily?: boolean }) {
     if (done && recordedFor.current !== cw) {
       recordedFor.current = cw
       if (saved) return // reopened an already-solved daily: nothing new to record
-      recordResult('crossword', { won: revealed.size === 0, time: { variant: 'standard', seconds } })
+      recordResult(game, { won: revealed.size === 0, time: { variant: 'standard', seconds } })
       if (daily) saveDailyResult(slot, today, { seconds, mistakes: 0, helps: revealed.size })
     }
-  }, [done, cw, revealed.size, seconds, saved, daily, slot, today])
+  }, [done, cw, revealed.size, seconds, saved, daily, slot, today, game])
 
   // save progress on every letter and every second of the timer; drop it once solved
   useEffect(() => {
@@ -109,7 +132,12 @@ export default function Crossword({ daily = false }: { daily?: boolean }) {
   const dailyResult: DailyResult | undefined = daily && done ? saved ?? { seconds, mistakes: 0, helps: revealed.size } : undefined
 
   const newPuzzle = () => {
-    const next = generateCrossword(bank)
+    let next: CW
+    if (mini) {
+      const i = randomMiniIndex(lang, today, miniIndex)
+      setMiniIndex(i)
+      next = miniPuzzle(lang, i)
+    } else next = generateCrossword(bank)
     setCw(next)
     setEntries(next.grid.map((row) => row.map(() => '')))
     setCursor({ r: next.words[0].row, c: next.words[0].col })
@@ -155,10 +183,60 @@ export default function Crossword({ daily = false }: { daily?: boolean }) {
     })
   }
 
+  /**
+   * Types a letter at the cursor. When that finishes the current word — correctly, if checking as you
+   * type is on; merely filled, if it's off (so the jump gives nothing away) — the cursor jumps to the
+   * next word that still needs work. Otherwise it moves one square along the word.
+   */
+  const typeLetter = (letter: string) => {
+    if (done) return
+    const word = wordAt(cw, cursor, dir)
+    const next = entries.map((row) => row.slice())
+    next[cursor.r][cursor.c] = letter
+    setLetter(cursor, letter)
+    const finished = (w: PlacedWord) =>
+      cellsOf(w).every(({ r, c }) => (showMistakes ? next[r][c] === cw.grid[r][c] : next[r][c] !== ''))
+    if (word && finished(word)) {
+      const ordered = inClueOrder(cw.words)
+      const i = ordered.indexOf(word)
+      for (let k = 1; k < ordered.length; k++) {
+        const w = ordered[(i + k) % ordered.length]
+        if (!finished(w)) {
+          setDir(w.dir)
+          setCursor(cellsOf(w).find(({ r, c }) => !next[r][c]) ?? cellsOf(w).find(({ r, c }) => next[r][c] !== cw.grid[r][c]) ?? { r: w.row, c: w.col })
+          return
+        }
+      }
+      return // every word is finished: stay put
+    }
+    step(1)
+  }
+
   const step = (delta: number) => {
     const dr = dir === 'down' ? delta : 0
     const dc = dir === 'across' ? delta : 0
     if (isLetter(cursor.r + dr, cursor.c + dc)) setCursor({ r: cursor.r + dr, c: cursor.c + dc })
+  }
+
+  /** Backspace: clear this square, or if it's already empty, step back and clear the previous one. */
+  const erase = () => {
+    if (entries[cursor.r][cursor.c]) setLetter(cursor, '')
+    else {
+      const dr = dir === 'down' ? -1 : 0
+      const dc = dir === 'across' ? -1 : 0
+      if (isLetter(cursor.r + dr, cursor.c + dc)) {
+        const prev = { r: cursor.r + dr, c: cursor.c + dc }
+        setLetter(prev, '')
+        setCursor(prev)
+      }
+    }
+  }
+
+  /** Moves to the previous/next clue in clue order (Tab / Shift+Tab, or the arrows on the clue bar). */
+  const moveClue = (delta: number) => {
+    const ordered = inClueOrder(cw.words)
+    const i = active ? ordered.indexOf(active) : -1
+    selectWord(ordered[(i + delta + ordered.length) % ordered.length])
   }
 
   const onKeyDown = (e: KeyboardEvent) => {
@@ -167,20 +245,10 @@ export default function Crossword({ daily = false }: { daily?: boolean }) {
     const letter = k.length === 1 ? toLetter(k) : null
     if (letter) {
       e.preventDefault()
-      setLetter(cursor, letter)
-      step(1)
+      typeLetter(letter)
     } else if (k === 'Backspace') {
       e.preventDefault()
-      if (entries[cursor.r][cursor.c]) setLetter(cursor, '')
-      else {
-        const dr = dir === 'down' ? -1 : 0
-        const dc = dir === 'across' ? -1 : 0
-        if (isLetter(cursor.r + dr, cursor.c + dc)) {
-          const prev = { r: cursor.r + dr, c: cursor.c + dc }
-          setLetter(prev, '')
-          setCursor(prev)
-        }
-      }
+      erase()
     } else if (k === 'Delete') {
       setLetter(cursor, '')
     } else if (k === ' ') {
@@ -188,9 +256,7 @@ export default function Crossword({ daily = false }: { daily?: boolean }) {
       select(cursor)
     } else if (k === 'Tab' || k === 'Enter') {
       e.preventDefault()
-      const ordered = [...cw.words].sort((a, b) => (a.dir === b.dir ? a.number - b.number : a.dir === 'across' ? -1 : 1))
-      const i = active ? ordered.indexOf(active) : -1
-      selectWord(ordered[(i + (e.shiftKey ? -1 : 1) + ordered.length) % ordered.length])
+      moveClue(e.shiftKey ? -1 : 1)
     } else if (k.startsWith('Arrow')) {
       e.preventDefault()
       const want: Direction = k === 'ArrowLeft' || k === 'ArrowRight' ? 'across' : 'down'
@@ -241,6 +307,12 @@ export default function Crossword({ daily = false }: { daily?: boolean }) {
     inputRef.current?.focus({ preventScroll: true })
   }
 
+  // Show the grid as one solid square: pad the shorter side with black squares, centring the puzzle.
+  // (Padding is display-only, so the puzzle itself — and saved progress — are unchanged.)
+  const size = Math.max(cw.rows, cw.cols)
+  const padR = Math.floor((size - cw.rows) / 2)
+  const padC = Math.floor((size - cw.cols) / 2)
+
   const allCells: Cell[] = cw.grid.flatMap((row, r) => row.flatMap((v, c) => (v ? [{ r, c }] : [])))
 
   const clueList = (d: Direction) =>
@@ -256,33 +328,46 @@ export default function Crossword({ daily = false }: { daily?: boolean }) {
         )
       })
 
+  // On phones the actions sit under the on-screen keyboard, so the grid stays near the top of the screen.
+  const actions = (
+    <div className="actions">
+      <button onClick={act(() => check(active ? cellsOf(active) : []))}>{t('cw.checkWord')}</button>
+      <button onClick={act(() => check(allCells))}>{t('cw.checkAll')}</button>
+      <button onClick={act(() => reveal([cursor]))}>{t('cw.revealLetter')}</button>
+      <button onClick={act(() => reveal(active ? cellsOf(active) : []))}>{t('cw.revealWord')}</button>
+      {!daily && <button onClick={act(() => reveal(allCells))}>{t('cw.revealAll')}</button>}
+      {!daily && <button onClick={act(newPuzzle)}>{t('newPuzzle')}</button>}
+      <label className="toggle">
+        <input type="checkbox" checked={showMistakes} onChange={(e) => act(() => setShowMistakes(e.target.checked))()} />{' '}
+        {t('cw.checkAsYouType')}
+      </label>
+    </div>
+  )
+
   return (
-    <div className="game crossword">
-      {daily && <DailyBanner game="crossword" slot={slot} dateKey={today} result={dailyResult} />}
+    <div className={`game crossword ${mini ? 'mini' : 'classic'}`}>
+      {daily && <DailyBanner game={game} slot={slot} dateKey={today} result={dailyResult} />}
       <div className="toolbar">
         <div className="meta">
           <span>⏱ {formatTime(seconds)}</span>
         </div>
-        <div className="actions">
-          <button onClick={act(() => check(active ? cellsOf(active) : []))}>{t('cw.checkWord')}</button>
-          <button onClick={act(() => check(allCells))}>{t('cw.checkAll')}</button>
-          <button onClick={act(() => reveal([cursor]))}>{t('cw.revealLetter')}</button>
-          <button onClick={act(() => reveal(active ? cellsOf(active) : []))}>{t('cw.revealWord')}</button>
-          {!daily && <button onClick={act(() => reveal(allCells))}>{t('cw.revealAll')}</button>}
-          {!daily && <button onClick={act(newPuzzle)}>{t('newPuzzle')}</button>}
-          <label className="toggle">
-            <input type="checkbox" checked={showMistakes} onChange={(e) => act(() => setShowMistakes(e.target.checked))()} />{' '}
-            {t('highlightMistakes')}
-          </label>
-        </div>
+        {!touch && actions}
       </div>
 
       {active && (
-        <div className="current-clue">
-          <b>
-            {active.number} {t(active.dir === 'across' ? 'cw.across' : 'cw.down')}
-          </b>{' '}
-          {active.clue}
+        <div className="clue-bar">
+          <button className="clue-nav" aria-label={t('cw.prevClue')} onClick={() => moveClue(-1)}>
+            ‹
+          </button>
+          <div className="current-clue" onClick={() => select(cursor)}>
+            <b>
+              {active.number} {t(active.dir === 'across' ? 'cw.across' : 'cw.down')}
+            </b>{' '}
+            {active.clue}
+          </div>
+          <button className="clue-nav" aria-label={t('cw.nextClue')} onClick={() => moveClue(1)}>
+            ›
+          </button>
         </div>
       )}
 
@@ -290,18 +375,23 @@ export default function Crossword({ daily = false }: { daily?: boolean }) {
         <div className="board-wrap">
         <div
           className="crossword-board"
-          style={{ gridTemplateColumns: `repeat(${cw.cols}, var(--cw-cell))` }}
+          style={{ gridTemplateColumns: `repeat(${size}, var(--cw-cell))` }}
           aria-hidden
         >
-          {cw.grid.flatMap((row, r) =>
-            row.map((v, c) => {
+          {Array.from({ length: size }, (_, gr) =>
+            Array.from({ length: size }, (_, gc) => {
+              const r = gr - padR
+              const c = gc - padC
+              const v = isLetter(r, c) ? cw.grid[r][c] : null
+              if (v === null) return <div key={`b${gr},${gc}`} className="cw-cell block" />
               const k = `${r},${c}`
-              if (v === null) return <div key={k} className="cw-cell block" />
+              const entry = entries[r][c]
               const cls = [
                 'cw-cell',
                 cursor.r === r && cursor.c === c ? 'cursor' : '',
                 activeCells.has(k) ? 'in-word' : '',
-                checked.has(k) || (showMistakes && entries[r][c] && entries[r][c] !== v) ? 'wrong' : '',
+                checked.has(k) || (showMistakes && entry && entry !== v) ? 'wrong' : '',
+                showMistakes && entry === v ? 'correct' : '',
                 revealed.has(k) ? 'revealed' : '',
               ]
                 .filter(Boolean)
@@ -320,6 +410,7 @@ export default function Crossword({ daily = false }: { daily?: boolean }) {
           ref={inputRef}
           className="cw-input"
           aria-label={active ? `${active.number} ${t(active.dir === 'across' ? 'cw.across' : 'cw.down')}: ${active.clue}` : t('cw.input')}
+          inputMode={touch ? 'none' : undefined}
           autoCapitalize="characters"
           autoComplete="off"
           autoCorrect="off"
@@ -328,12 +419,28 @@ export default function Crossword({ daily = false }: { daily?: boolean }) {
           onKeyDown={onKeyDown}
           onChange={(e) => {
             const letter = toLetter(e.target.value.slice(-1))
-            if (letter) {
-              setLetter(cursor, letter)
-              step(1)
-            }
+            if (letter) typeLetter(letter)
           }}
         />
+        {touch && !done && (
+          <div className="cw-keyboard">
+            {KEY_ROWS.map((row, i) => (
+              <div key={row} className="kb-row">
+                {[...row].map((ch) => (
+                  <button key={ch} onClick={act(() => typeLetter(ch))}>
+                    {ch}
+                  </button>
+                ))}
+                {i === KEY_ROWS.length - 1 && (
+                  <button className="kb-wide" aria-label={t('cw.backspace')} onClick={act(erase)}>
+                    ⌫
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+        {touch && actions}
       </div>
         <div className="clues">
           <div>

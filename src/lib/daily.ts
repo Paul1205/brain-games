@@ -9,7 +9,7 @@ import { seededRng, type Rng } from './random'
  * puzzles too — engine.test.ts pins today's output so that can't happen by accident.
  */
 
-export type DailyGame = 'sudoku' | 'crossword'
+export type DailyGame = 'sudoku' | 'crossword' | 'mini'
 
 /** Puzzle #1 is on this date. */
 const EPOCH_UTC = Date.UTC(2026, 11, 11)

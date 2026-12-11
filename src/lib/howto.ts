@@ -39,7 +39,7 @@ export const GUIDES: Record<GameId, Record<Lang, Guide>> = {
       steps: [
         'Click a square or a clue, then type. The highlighted squares show the current word.',
         'Click the selected square again (or press Space) to switch between across and down. Tab jumps to the next clue.',
-        'Wrong letters turn red right away; turn off “Highlight mistakes” to solve without help.',
+        'Correct letters turn green and wrong ones red; when a word is right you jump straight to the next one. Turn off “Check as I type” to solve without help.',
         'Stuck? Reveal a letter or a whole word. Each new puzzle uses different words.',
       ],
     },
@@ -49,7 +49,27 @@ export const GUIDES: Record<GameId, Record<Lang, Guide>> = {
         'Apasă pe o căsuță sau pe o definiție, apoi scrie. Căsuțele evidențiate arată cuvântul curent.',
         'Apasă din nou pe căsuța selectată (sau Spațiu) ca să treci între orizontal și vertical. Tab sare la definiția următoare.',
         'Cuvintele se scriu fără diacritice, ca în rebusurile obișnuite (de exemplu, ȘAH se scrie SAH).',
-        'Literele greșite se fac roșii imediat; oprește „Evidențiază greșelile” ca să rezolvi fără ajutor. Te-ai blocat? Arată o literă sau un cuvânt.',
+        'Literele corecte se fac verzi, iar cele greșite roșii; când un cuvânt e corect, treci direct la următorul. Oprește „Verifică pe loc” ca să rezolvi fără ajutor. Te-ai blocat? Arată o literă sau un cuvânt.',
+      ],
+    },
+  },
+  mini: {
+    en: {
+      goal: 'Fill the small, packed grid: every letter belongs to one word across and one word down.',
+      steps: [
+        'Tap a square, then type. The clue for the highlighted word is shown above the grid; tap it (or the selected square) to switch between across and down.',
+        'Use ‹ and › next to the clue, or Tab, to move between clues. On phones, type on the keyboard under the grid.',
+        'Correct letters turn green and wrong ones red; when a word is right you jump straight to the next one. Turn off “Check as I type” for a harder solve.',
+        'Stuck? Reveal a letter or a word. There is a new Daily Mini every day.',
+      ],
+    },
+    ro: {
+      goal: 'Completează grila mică și plină: fiecare literă face parte dintr-un cuvânt orizontal și unul vertical.',
+      steps: [
+        'Apasă pe o căsuță, apoi scrie. Definiția cuvântului evidențiat apare deasupra grilei; apasă pe ea (sau pe căsuța selectată) ca să treci între orizontal și vertical.',
+        'Folosește ‹ și › de lângă definiție, sau Tab, ca să treci de la o definiție la alta. Pe telefon, scrie cu tastatura de sub grilă.',
+        'Cuvintele se scriu fără diacritice (de exemplu, ȘASE se scrie SASE). Literele corecte se fac verzi, iar cele greșite roșii; când un cuvânt e corect, treci direct la următorul.',
+        'Te-ai blocat? Arată o literă sau un cuvânt. În fiecare zi ai un nou Rebus mini al zilei.',
       ],
     },
   },

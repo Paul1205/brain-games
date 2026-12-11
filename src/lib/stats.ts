@@ -1,4 +1,4 @@
-export type GameId = 'sudoku' | 'trivia' | 'crossword' | 'facts' | 'scramble'
+export type GameId = 'sudoku' | 'trivia' | 'crossword' | 'mini' | 'facts' | 'scramble'
 
 export interface GameStats {
   played: number

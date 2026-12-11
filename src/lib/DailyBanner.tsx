@@ -32,7 +32,7 @@ export default function DailyBanner({ game, slot, dateKey, result }: Props) {
     day: 'numeric',
     month: 'long',
   })
-  const title = t('daily.title', { game: t(game === 'sudoku' ? 'daily.sudoku' : 'daily.crossword'), n })
+  const title = t('daily.title', { game: t(`daily.${game}`), n })
 
   const share = async () => {
     if (!result) return

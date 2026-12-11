@@ -1,5 +1,6 @@
 import { useEffect, useState, type ComponentType } from 'react'
 import Crossword from './games/crossword/Crossword'
+import Mini from './games/mini/Mini'
 import FactOrFiction from './games/facts/FactOrFiction'
 import Scramble from './games/scramble/Scramble'
 import Sudoku from './games/sudoku/Sudoku'
@@ -20,13 +21,14 @@ interface GameDef {
 
 const GAMES: GameDef[] = [
   { id: 'sudoku', emoji: '🔢', component: Sudoku },
+  { id: 'mini', emoji: '🧩', component: Mini, restartOnLanguageChange: true },
   { id: 'crossword', emoji: '✏️', component: Crossword, restartOnLanguageChange: true },
   { id: 'trivia', emoji: '🧠', component: Trivia },
   { id: 'facts', emoji: '★', component: FactOrFiction },
   { id: 'scramble', emoji: '🔤', component: Scramble, restartOnLanguageChange: true },
 ]
 
-const DAILY_GAMES: DailyGame[] = ['sudoku', 'crossword']
+const DAILY_GAMES: DailyGame[] = ['mini', 'sudoku', 'crossword']
 
 /** "#/sudoku" → { id: 'sudoku' }, "#/daily/sudoku" → { id: 'sudoku', daily: true } */
 const route = () => {
@@ -95,7 +97,8 @@ export default function App() {
         <p className="muted">{t('daily.sub')}</p>
         <div className="daily-cards">
           {DAILY_GAMES.map((id) => {
-            const slot = id === 'crossword' ? `crossword-${lang}` : id
+            // word games have a separate series per language
+            const slot = id === 'sudoku' ? id : `${id}-${lang}`
             const today = dateKey()
             const result = getDailyResult(slot, today)
             const streak = currentStreak(slot, today)
@@ -126,7 +129,7 @@ export default function App() {
               <p>{t(`blurb.${g.id}`)}</p>
               {s.played > 0 && (
                 <span className="card-stats">
-                  {g.id === 'sudoku' || g.id === 'crossword'
+                  {g.id === 'sudoku' || g.id === 'crossword' || g.id === 'mini'
                     ? t('cardSolved', { n: s.won })
                     : t('cardPlayed', { n: s.played, b: s.bestScore ?? 0 })}
                 </span>

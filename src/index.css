@@ -17,7 +17,7 @@
   --cw-cell: clamp(24px, 6.4vw, 40px);
   --cw-block: #1c1c28;
   --cw-square: var(--surface);
-  --cw-line: var(--text);
+  --cw-tile-border: #c9c9d6;
   color-scheme: light dark;
   font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   color: var(--text);
@@ -40,9 +40,9 @@
     --bad: #f07272;
     --bad-soft: #3d1f22;
     --warn-soft: #3b3520;
-    --cw-block: #08080c;
+    --cw-block: #050507;
     --cw-square: #3a3a50;
-    --cw-line: #08080c;
+    --cw-tile-border: #4a4a62;
   }
 }
 
@@ -138,34 +138,52 @@ kbd { font-size: 0.75em; opacity: 0.7; border: 1px solid currentColor; border-ra
 .numpad { display: grid; grid-template-columns: repeat(9, 1fr); gap: 0.35rem; width: min(92vw, 468px); }
 .numpad button { font-size: 1.3rem; padding: 0.55rem 0; }
 
-/* crossword */
-.current-clue {
-  width: 100%; background: var(--accent-soft); border-radius: 8px; padding: 0.6rem 1rem; min-height: 2.6rem;
+/* crossword (classic and mini share this look: rounded tiles, clue bar, on-screen keyboard) */
+.crossword.mini { --cw-cell: clamp(40px, calc((100vw - 3.5rem) / 6.4), 64px); --cw-gap: 4px; --cw-radius: 8px; }
+.crossword.classic { --cw-gap: 2px; --cw-radius: 4px; }
+.clue-bar { display: flex; align-items: stretch; gap: 0.4rem; width: 100%; max-width: 640px; margin: 0 auto 0.9rem; }
+.clue-nav {
+  flex: none; width: 2.4rem; padding: 0; font-size: 1.5rem; line-height: 1; border-radius: var(--radius);
+  background: var(--surface-2); border: none; color: var(--text);
 }
-.current-clue b { text-transform: capitalize; margin-right: 0.35rem; }
+.current-clue {
+  flex: 1; display: flex; align-items: center; justify-content: center; text-align: center; gap: 0.4rem; flex-wrap: wrap;
+  padding: 0.7rem 0.9rem; border-radius: var(--radius); background: var(--accent-soft); font-size: 1.05rem; font-weight: 500;
+  cursor: pointer; min-height: 3rem;
+}
+.current-clue b { text-transform: capitalize; }
 .crossword-layout { display: flex; gap: 1.5rem; align-items: flex-start; width: 100%; justify-content: center; flex-wrap: wrap; }
-.board-wrap { position: relative; }
-.crossword-board { display: grid; gap: 0; user-select: none; border: 2px solid var(--cw-line); background: var(--cw-block); }
+.board-wrap { position: relative; display: flex; flex-direction: column; align-items: center; gap: 1rem; }
+.crossword-board { display: grid; gap: var(--cw-gap); user-select: none; }
 .cw-cell {
-  width: var(--cw-cell); height: var(--cw-cell); position: relative; cursor: pointer;
-  background: var(--cw-square); outline: 1px solid var(--cw-line); outline-offset: -0.5px;
+  width: var(--cw-cell); height: var(--cw-cell); position: relative; cursor: pointer; box-sizing: border-box;
+  background: var(--cw-square); border: 1px solid var(--cw-tile-border); border-radius: var(--cw-radius);
   display: flex; align-items: center; justify-content: center;
 }
-.cw-cell.block { background: var(--cw-block); cursor: default; }
+.cw-cell.block { background: var(--cw-block); border-color: var(--cw-block); cursor: default; }
 .cw-cell.in-word { background: var(--accent-soft); }
-.cw-cell.cursor { background: var(--warn-soft); box-shadow: inset 0 0 0 2px var(--accent); }
-.cw-cell .num { position: absolute; top: 1px; left: 2px; font-size: calc(var(--cw-cell) * 0.27); line-height: 1; color: var(--muted); }
-.cw-cell .letter { font-size: calc(var(--cw-cell) * 0.55); font-weight: 600; text-transform: uppercase; margin-top: 3px; }
-.cw-cell.wrong { background: var(--bad-soft); outline-color: var(--bad); z-index: 1; }
+.cw-cell.cursor { background: var(--warn-soft); border: 2px solid var(--accent); }
+.cw-cell .num { position: absolute; top: 2px; left: 3px; font-size: calc(var(--cw-cell) * 0.24); line-height: 1; color: var(--muted); font-weight: 600; }
+.cw-cell .letter { font-size: calc(var(--cw-cell) * 0.52); font-weight: 600; text-transform: uppercase; margin-top: 3px; }
+.cw-cell.wrong { background: var(--bad-soft); border-color: var(--bad); }
 .cw-cell.wrong .letter { color: var(--bad); }
-.cw-cell.wrong.cursor { box-shadow: inset 0 0 0 2px var(--bad); }
-.cw-cell.correct { background: var(--good-soft); }
+.cw-cell.correct { background: var(--good-soft); border-color: var(--good); }
 .cw-cell.correct .letter { color: var(--good); }
-.cw-cell.correct.cursor { box-shadow: inset 0 0 0 2px var(--good); }
+.cw-cell.wrong.cursor, .cw-cell.correct.cursor { border-width: 2px; }
+.cw-cell.cursor:not(.wrong):not(.correct) { border-color: var(--accent); }
 .cw-cell.revealed .letter { color: var(--accent); }
 .cw-cell.revealed::after {
-  content: ''; position: absolute; top: 0; right: 0; border: 4px solid var(--accent); border-left-color: transparent; border-bottom-color: transparent;
+  content: ''; position: absolute; top: 2px; right: 2px; border: 4px solid var(--accent); border-left-color: transparent; border-bottom-color: transparent;
+  border-top-right-radius: 3px;
 }
+.cw-keyboard { display: flex; flex-direction: column; gap: 6px; width: min(100%, 520px); padding: 0.6rem 0.25rem; border-radius: var(--radius); background: var(--surface-2); }
+.kb-row { display: flex; justify-content: center; gap: 5px; }
+.kb-row button {
+  flex: 1 1 0; max-width: 46px; min-width: 0; height: 48px; padding: 0; border-radius: 8px; font-size: 1.15rem; font-weight: 600;
+  background: var(--surface); color: var(--text); border: 1px solid var(--border); touch-action: manipulation;
+}
+.kb-row button.kb-wide { flex: 1.6 1 0; max-width: 74px; }
+.kb-row button:active { background: var(--accent-soft); }
 .cw-input {
   position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; pointer-events: none;
   font-size: 16px; /* avoids iOS zoom-on-focus */

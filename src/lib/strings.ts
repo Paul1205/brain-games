@@ -59,6 +59,7 @@ const en = {
   'cw.solved': 'Solved in {time}!',
   'cw.helped': 'Puzzle complete (with some help).',
   'cw.input': 'Crossword input',
+  'cw.checkAsYouType': 'Check as I type',
 
   'trivia.intro': '{n} questions, {s} seconds each. Faster answers earn more points, and a streak of three or more multiplies your score.',
   'trivia.best': 'Your best score: {n}',
@@ -180,6 +181,7 @@ const ro: Record<StringKey, string> = {
   'cw.solved': 'Rezolvat în {time}!',
   'cw.helped': 'Rebus complet (cu puțin ajutor).',
   'cw.input': 'Câmp de scriere pentru rebus',
+  'cw.checkAsYouType': 'Verifică pe loc',
 
   'trivia.intro': '{n} întrebări, câte {s} secunde fiecare. Răspunsurile rapide aduc mai multe puncte, iar o serie de cel puțin trei răspunsuri corecte îți multiplică scorul.',
   'trivia.best': 'Cel mai bun scor: {n}',

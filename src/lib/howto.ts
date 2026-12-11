@@ -39,7 +39,7 @@ export const GUIDES: Record<GameId, Record<Lang, Guide>> = {
       steps: [
         'Click a square or a clue, then type. The highlighted squares show the current word.',
         'Click the selected square again (or press Space) to switch between across and down. Tab jumps to the next clue.',
-        'Wrong letters turn red right away; turn off “Highlight mistakes” to solve without help.',
+        'Correct letters turn green and wrong ones red; when a word is right you jump straight to the next one. Turn off “Check as I type” to solve without help.',
         'Stuck? Reveal a letter or a whole word. Each new puzzle uses different words.',
       ],
     },
@@ -49,7 +49,7 @@ export const GUIDES: Record<GameId, Record<Lang, Guide>> = {
         'Apasă pe o căsuță sau pe o definiție, apoi scrie. Căsuțele evidențiate arată cuvântul curent.',
         'Apasă din nou pe căsuța selectată (sau Spațiu) ca să treci între orizontal și vertical. Tab sare la definiția următoare.',
         'Cuvintele se scriu fără diacritice, ca în rebusurile obișnuite (de exemplu, ȘAH se scrie SAH).',
-        'Literele greșite se fac roșii imediat; oprește „Evidențiază greșelile” ca să rezolvi fără ajutor. Te-ai blocat? Arată o literă sau un cuvânt.',
+        'Literele corecte se fac verzi, iar cele greșite roșii; când un cuvânt e corect, treci direct la următorul. Oprește „Verifică pe loc” ca să rezolvi fără ajutor. Te-ai blocat? Arată o literă sau un cuvânt.',
       ],
     },
   },

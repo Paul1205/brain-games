@@ -115,9 +115,13 @@ class Board {
 
 function tryBuild(entries: ClueEntry[], wanted: number, maxSize: number, rng: Rng): Board {
   const board = new Board()
+  // Roughly longest-first, with some randomness. Each word gets ONE random key up
+  // front: calling rng() inside a sort comparator would make the result depend on
+  // the browser's sort algorithm, and daily puzzles must be identical everywhere.
   const pool = shuffle(entries, rng)
-  // start with a reasonably long word near the front of the shuffled pool
-  pool.sort((a, b) => b.answer.length - a.answer.length + (rng() - 0.5) * 6)
+    .map((e) => ({ e, key: e.answer.length + (rng() - 0.5) * 6 }))
+    .sort((a, b) => b.key - a.key)
+    .map((x) => x.e)
 
   const first = pool.shift()!
   board.place({ ...first, row: 0, col: 0, dir: rng() < 0.5 ? 'across' : 'down' })

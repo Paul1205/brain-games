@@ -17,6 +17,8 @@ const en = {
   score: 'Score: {n}',
   best: 'Best: {b}',
   points: '{n} points',
+  'points.one': '{n} point',
+  'points.many': '{n} points',
 
   'game.sudoku': 'Sudoku',
   'game.crossword': 'Crossword',
@@ -101,6 +103,25 @@ const en = {
   'scr.next': 'Next word',
   'scr.best': 'Best: {b} (max {m})',
   'scr.letterList': 'Scrambled letters: {l}',
+
+  'daily.heading': "Today's puzzles",
+  'daily.sub': 'New every day at midnight — the same puzzles for everyone.',
+  'daily.badge': 'Daily',
+  'daily.sudoku': 'Daily Sudoku',
+  'daily.crossword': 'Daily Crossword',
+  'daily.title': '{game} #{n}',
+  'daily.intro': 'Everyone gets this same puzzle today. Your first solve counts toward your streak.',
+  'daily.solvedIn': 'Solved in {time}',
+  'daily.notSolved': 'Not solved yet',
+  'daily.streak': '🔥 {n}-day streak',
+  'daily.streak.one': '🔥 {n}-day streak',
+  'daily.streak.many': '🔥 {n}-day streak',
+  'daily.hints': 'Hints: {n}',
+  'daily.revealed': 'Letters revealed: {n}',
+  'daily.share': 'Share result',
+  'daily.copied': 'Copied to clipboard!',
+  'daily.next': 'Next puzzle in {time}',
+  'daily.practice': 'Keep playing random puzzles →',
 }
 
 export type StringKey = keyof typeof en
@@ -117,6 +138,8 @@ const ro: Record<StringKey, string> = {
   score: 'Scor: {n}',
   best: 'Record: {b}',
   points: '{n} puncte',
+  'points.one': '{n} punct',
+  'points.many': '{n} de puncte',
 
   'game.sudoku': 'Sudoku',
   'game.crossword': 'Rebus',
@@ -128,8 +151,8 @@ const ro: Record<StringKey, string> = {
   'blurb.trivia': 'Zece întrebări contra cronometru, din șase categorii. Viteza și seriile aduc multe puncte.',
   'blurb.facts': 'Adevăruri surprinzătoare sau mituri celebre — și afli de ce după fiecare cartonaș.',
   'blurb.scramble': 'Pune literele în ordine. Indiciile costă puncte.',
-  cardSolved: '{n} rezolvate',
-  cardPlayed: '{n} jucate · record {b}',
+  cardSolved: 'Rezolvate: {n}',
+  cardPlayed: 'Jucate: {n} · record {b}',
 
   'sudoku.easy': 'Ușor',
   'sudoku.medium': 'Mediu',
@@ -201,6 +224,25 @@ const ro: Record<StringKey, string> = {
   'scr.next': 'Cuvântul următor',
   'scr.best': 'Record: {b} (maxim {m})',
   'scr.letterList': 'Litere amestecate: {l}',
+
+  'daily.heading': 'Puzzle-urile zilei',
+  'daily.sub': 'Noi în fiecare zi la miezul nopții — aceleași puzzle-uri pentru toată lumea.',
+  'daily.badge': 'Zilnic',
+  'daily.sudoku': 'Sudoku-ul zilei',
+  'daily.crossword': 'Rebusul zilei',
+  'daily.title': '{game} #{n}',
+  'daily.intro': 'Toată lumea primește azi același puzzle. Prima rezolvare contează pentru seria ta.',
+  'daily.solvedIn': 'Rezolvat în {time}',
+  'daily.notSolved': 'Nerezolvat încă',
+  'daily.streak': '🔥 {n} zile la rând',
+  'daily.streak.one': '🔥 {n} zi la rând',
+  'daily.streak.many': '🔥 {n} de zile la rând',
+  'daily.hints': 'Indicii: {n}',
+  'daily.revealed': 'Litere dezvăluite: {n}',
+  'daily.share': 'Distribuie rezultatul',
+  'daily.copied': 'Copiat în clipboard!',
+  'daily.next': 'Următorul puzzle în {time}',
+  'daily.practice': 'Joacă în continuare puzzle-uri aleatorii →',
 }
 
 export const STRINGS: Record<Lang, Record<StringKey, string>> = { en, ro }

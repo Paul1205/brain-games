@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { useI18n } from '../../lib/context'
+import DailyBanner from '../../lib/DailyBanner'
+import { dailyRng, dateKey, getDailyResult, saveDailyResult, type DailyResult } from '../../lib/daily'
 import { formatTime, recordResult } from '../../lib/stats'
 import { CLUE_BANKS } from './clues'
 import { generateCrossword, type Crossword as CW, type Direction, type PlacedWord } from './engine'
@@ -26,17 +28,21 @@ const cellsOf = (w: PlacedWord): Cell[] =>
     c: w.col + (w.dir === 'across' ? k : 0),
   }))
 
-export default function Crossword() {
+export default function Crossword({ daily = false }: { daily?: boolean }) {
   const { lang, t } = useI18n()
   const bank = CLUE_BANKS[lang]
-  const [cw, setCw] = useState<CW>(() => generateCrossword(bank))
+  // Daily crosswords differ by language (different word banks), so each language has its own series.
+  const slot = `crossword-${lang}`
+  const [today] = useState(() => dateKey())
+  const [saved] = useState(() => (daily ? getDailyResult(slot, today) : undefined))
+  const [cw, setCw] = useState<CW>(() => generateCrossword(bank, daily ? { rng: dailyRng('crossword', today, lang) } : {}))
   const [showMistakes, setShowMistakes] = useState(true)
-  const [entries, setEntries] = useState<string[][]>(() => cw.grid.map((row) => row.map(() => '')))
+  const [entries, setEntries] = useState<string[][]>(() => cw.grid.map((row) => row.map((v) => (saved && v) || '')))
   const [cursor, setCursor] = useState<Cell>(() => ({ r: cw.words[0].row, c: cw.words[0].col }))
   const [dir, setDir] = useState<Direction>(cw.words[0].dir)
   const [checked, setChecked] = useState<Set<string>>(new Set()) // cells marked wrong by "check"
   const [revealed, setRevealed] = useState<Set<string>>(new Set())
-  const [seconds, setSeconds] = useState(0)
+  const [seconds, setSeconds] = useState(saved?.seconds ?? 0)
   const recordedFor = useRef<CW | null>(null)
   const inputRef = useRef<HTMLInputElement>(null)
 
@@ -57,9 +63,13 @@ export default function Crossword() {
   useEffect(() => {
     if (done && recordedFor.current !== cw) {
       recordedFor.current = cw
+      if (saved) return // reopened an already-solved daily: nothing new to record
       recordResult('crossword', { won: revealed.size === 0, time: { variant: 'standard', seconds } })
+      if (daily) saveDailyResult(slot, today, { seconds, mistakes: 0, helps: revealed.size })
     }
-  }, [done, cw, revealed.size, seconds])
+  }, [done, cw, revealed.size, seconds, saved, daily, slot, today])
+
+  const dailyResult: DailyResult | undefined = daily && done ? saved ?? { seconds, mistakes: 0, helps: revealed.size } : undefined
 
   const newPuzzle = () => {
     const next = generateCrossword(bank)
@@ -211,6 +221,7 @@ export default function Crossword() {
 
   return (
     <div className="game crossword">
+      {daily && <DailyBanner game="crossword" slot={slot} dateKey={today} result={dailyResult} />}
       <div className="toolbar">
         <div className="meta">
           <span>⏱ {formatTime(seconds)}</span>
@@ -220,8 +231,8 @@ export default function Crossword() {
           <button onClick={act(() => check(allCells))}>{t('cw.checkAll')}</button>
           <button onClick={act(() => reveal([cursor]))}>{t('cw.revealLetter')}</button>
           <button onClick={act(() => reveal(active ? cellsOf(active) : []))}>{t('cw.revealWord')}</button>
-          <button onClick={act(() => reveal(allCells))}>{t('cw.revealAll')}</button>
-          <button onClick={act(newPuzzle)}>{t('newPuzzle')}</button>
+          {!daily && <button onClick={act(() => reveal(allCells))}>{t('cw.revealAll')}</button>}
+          {!daily && <button onClick={act(newPuzzle)}>{t('newPuzzle')}</button>}
           <label className="toggle">
             <input type="checkbox" checked={showMistakes} onChange={(e) => act(() => setShowMistakes(e.target.checked))()} />{' '}
             {t('highlightMistakes')}
@@ -299,7 +310,7 @@ export default function Crossword() {
         </div>
       </div>
 
-      {done && (
+      {done && !daily && (
         <div className="banner success">
           {revealed.size ? t('cw.helped') : t('cw.solved', { time: formatTime(seconds) })}{' '}
           <button onClick={newPuzzle}>{t('newPuzzle')}</button>

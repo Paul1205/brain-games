@@ -1,0 +1,114 @@
+import { seededRng, type Rng } from './random'
+
+/**
+ * Daily puzzles are generated from the date alone, so everyone gets the same puzzle
+ * without a server. The day changes at local midnight (like most daily word games):
+ * everyone playing on the same calendar date gets puzzle #N.
+ *
+ * Changing a generator, or a word bank the generator draws from, changes the daily
+ * puzzles too — engine.test.ts pins today's output so that can't happen by accident.
+ */
+
+export type DailyGame = 'sudoku' | 'crossword'
+
+/** Puzzle #1 is on this date. */
+const EPOCH_UTC = Date.UTC(2026, 11, 11)
+const DAY_MS = 86_400_000
+
+/** Local calendar date as YYYY-MM-DD. */
+export function dateKey(d: Date = new Date()): string {
+  const y = d.getFullYear()
+  const m = String(d.getMonth() + 1).padStart(2, '0')
+  const day = String(d.getDate()).padStart(2, '0')
+  return `${y}-${m}-${day}`
+}
+
+/** 1-based puzzle number for a YYYY-MM-DD date (calendar days, so DST can't skew it). */
+export function puzzleNumber(key: string): number {
+  const [y, m, d] = key.split('-').map(Number)
+  return Math.round((Date.UTC(y, m - 1, d) - EPOCH_UTC) / DAY_MS) + 1
+}
+
+/** FNV-1a: a stable 32-bit hash of a string. */
+function hash(s: string): number {
+  let h = 0x811c9dc5
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i)
+    h = Math.imul(h, 0x01000193)
+  }
+  return h >>> 0
+}
+
+/** Seeded RNG for one game on one date (and language, where the content differs). */
+export function dailyRng(game: DailyGame, key: string, variant = ''): Rng {
+  return seededRng(hash(`brain-games/daily/${game}/${variant}/${key}`))
+}
+
+export function msUntilTomorrow(now: Date = new Date()): number {
+  const next = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1)
+  return next.getTime() - now.getTime()
+}
+
+export function formatCountdown(ms: number): string {
+  const total = Math.max(0, Math.floor(ms / 1000))
+  const h = Math.floor(total / 3600)
+  const m = Math.floor((total % 3600) / 60)
+  const s = total % 60
+  return `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`
+}
+
+// ── results & streaks ─────────────────────────────────────────────
+
+export interface DailyResult {
+  seconds: number
+  /** Sudoku: wrong entries. Crossword: unused (0). */
+  mistakes: number
+  /** Sudoku hints, or crossword squares revealed. */
+  helps: number
+}
+
+const resultsKey = (slot: string) => `brain-games:daily:${slot}`
+
+type Results = Record<string, DailyResult> // by date key
+
+/** `slot` identifies the puzzle series, e.g. "sudoku" or "crossword-ro". */
+export function getDailyResults(slot: string): Results {
+  try {
+    return JSON.parse(localStorage.getItem(resultsKey(slot)) ?? '{}')
+  } catch {
+    return {}
+  }
+}
+
+export function getDailyResult(slot: string, key: string): DailyResult | undefined {
+  return getDailyResults(slot)[key]
+}
+
+export function saveDailyResult(slot: string, key: string, result: DailyResult): void {
+  const all = getDailyResults(slot)
+  if (all[key]) return // first completion counts
+  all[key] = result
+  try {
+    localStorage.setItem(resultsKey(slot), JSON.stringify(all))
+  } catch {
+    /* storage unavailable */
+  }
+}
+
+/**
+ * Consecutive days solved, ending today (or yesterday, if today isn't solved yet).
+ * `solvedToday` counts today even if its result hasn't been written yet.
+ */
+export function currentStreak(slot: string, today: string = dateKey(), solvedToday = false): number {
+  const results: Record<string, unknown> = getDailyResults(slot)
+  if (solvedToday) results[today] = true
+  const [y, m, d] = today.split('-').map(Number)
+  const day = (offset: number) => dateKey(new Date(y, m - 1, d - offset))
+  let offset = results[today] ? 0 : 1
+  let streak = 0
+  while (results[day(offset)]) {
+    streak++
+    offset++
+  }
+  return streak
+}

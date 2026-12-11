@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useI18n } from '../../lib/context'
 import DailyBanner from '../../lib/DailyBanner'
-import { dailyRng, dateKey, getDailyResult, saveDailyResult, type DailyResult } from '../../lib/daily'
+import { clearProgress, dailyRng, dateKey, getDailyResult, loadProgress, saveDailyResult, saveProgress, type DailyResult } from '../../lib/daily'
 import type { Rng } from '../../lib/random'
 import { formatTime, getStats, recordResult } from '../../lib/stats'
 import { boxOf, colOf, findConflicts, generatePuzzle, rowOf, type Difficulty, type Puzzle } from './engine'
@@ -34,11 +34,27 @@ function newState(difficulty: Difficulty, rng?: Rng): State {
   }
 }
 
-/** Today's puzzle; if it was already solved on this device, show it finished. */
+/** What's saved while a daily puzzle is in progress, so a reload picks up where you left off. */
+type Progress = Pick<State, 'values' | 'notes' | 'seconds' | 'mistakes' | 'hintsUsed'>
+
+/** Identifies the exact puzzle, so progress saved for a different one is never applied. */
+const fingerprint = (st: State) => st.game.puzzle.join('')
+
+function validProgress(st: State, p: Progress | undefined): p is Progress {
+  if (!p || !Array.isArray(p.values) || !Array.isArray(p.notes) || p.values.length !== 81 || p.notes.length !== 81) return false
+  // every given must still be in place, and every value must be 0–9
+  return p.values.every((v, i) => Number.isInteger(v) && v >= 0 && v <= 9 && (!st.game.puzzle[i] || v === st.game.puzzle[i]))
+}
+
+/** Today's puzzle: finished if already solved on this device, otherwise resumed from saved progress. */
 function dailyState(key: string, saved: DailyResult | undefined): State {
   const st = newState(DAILY_DIFFICULTY, dailyRng('sudoku', key))
-  if (!saved) return st
-  return { ...st, values: st.game.solution.slice(), seconds: saved.seconds, mistakes: saved.mistakes, hintsUsed: saved.helps, done: true }
+  if (saved) {
+    return { ...st, values: st.game.solution.slice(), seconds: saved.seconds, mistakes: saved.mistakes, hintsUsed: saved.helps, done: true }
+  }
+  const p = loadProgress<Progress>('sudoku', key, fingerprint(st))
+  if (!validProgress(st, p)) return st
+  return { ...st, values: p.values, notes: p.notes, seconds: p.seconds | 0, mistakes: p.mistakes | 0, hintsUsed: p.hintsUsed | 0 }
 }
 
 export default function Sudoku({ daily = false }: { daily?: boolean }) {
@@ -53,6 +69,16 @@ export default function Sudoku({ daily = false }: { daily?: boolean }) {
   useEffect(() => {
     if (dailyResult) saveDailyResult('sudoku', today, dailyResult)
   }, [dailyResult?.seconds, today]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // save progress on every move and every second of the timer; drop it once solved
+  useEffect(() => {
+    if (!daily) return
+    if (s.done) clearProgress('sudoku')
+    else {
+      const { values, notes, seconds, mistakes, hintsUsed } = s
+      saveProgress<Progress>('sudoku', today, fingerprint(s), { values, notes, seconds, mistakes, hintsUsed })
+    }
+  }, [daily, today, s])
   const [selected, setSelected] = useState<number | null>(null)
   const [noteMode, setNoteMode] = useState(false)
   const [showMistakes, setShowMistakes] = useState(true)

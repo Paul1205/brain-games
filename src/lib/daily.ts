@@ -112,3 +112,43 @@ export function currentStreak(slot: string, today: string = dateKey(), solvedTod
   }
   return streak
 }
+
+// ── in-progress state ─────────────────────────────────────────────
+//
+// One entry per series (e.g. "sudoku", "crossword-ro"), holding only the current day:
+// saving today's progress replaces yesterday's, so old days never pile up.
+
+interface SavedProgress<T> {
+  date: string
+  /** Fingerprint of the puzzle the progress belongs to; a mismatch means it's stale. */
+  puzzle: string
+  data: T
+}
+
+const progressKey = (slot: string) => `brain-games:daily-progress:${slot}`
+
+/** Progress saved for this date and this exact puzzle, if any. */
+export function loadProgress<T>(slot: string, key: string, puzzle: string): T | undefined {
+  try {
+    const saved = JSON.parse(localStorage.getItem(progressKey(slot)) ?? 'null') as SavedProgress<T> | null
+    return saved && saved.date === key && saved.puzzle === puzzle ? saved.data : undefined
+  } catch {
+    return undefined
+  }
+}
+
+export function saveProgress<T>(slot: string, key: string, puzzle: string, data: T): void {
+  try {
+    localStorage.setItem(progressKey(slot), JSON.stringify({ date: key, puzzle, data } satisfies SavedProgress<T>))
+  } catch {
+    /* storage unavailable or full: progress just won't survive a reload */
+  }
+}
+
+export function clearProgress(slot: string): void {
+  try {
+    localStorage.removeItem(progressKey(slot))
+  } catch {
+    /* ignore */
+  }
+}

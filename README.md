@@ -6,7 +6,7 @@ A collection of browser games in **English and Romanian** — no account, no bac
 
 ## Daily puzzles
 
-Every day at local midnight there is a new **Daily Sudoku** (medium) and **Daily Crossword**, numbered from #1 on 11 Dec 2026 and the same for everyone (the crossword is the same for everyone playing in the same language). There is no server: each puzzle is generated in the browser from a seed derived from the date, so it is identical on every device. Your first solve of the day is saved, extends your 🔥 streak, and can be shared as text. Links: `#/daily/sudoku`, `#/daily/crossword`.
+Every day at local midnight there is a new **Daily Sudoku** (medium) and **Daily Crossword**, numbered from #1 on 11 Dec 2026 and the same for everyone (the crossword is the same for everyone playing in the same language). There is no server: each puzzle is generated in the browser from a seed derived from the date, so it is identical on every device. Progress is saved as you play (entries, notes, timer, revealed letters), so reloading or closing the tab picks up where you left off. Your first solve of the day is saved, extends your 🔥 streak, and can be shared as text. Links: `#/daily/sudoku`, `#/daily/crossword`.
 
 > ⚠️ Daily puzzles are a function of the generator code **and** the word banks. Changing either changes the puzzles for every date, including today. `src/lib/daily.test.ts` pins the first puzzles so this can't happen by accident; if you add crossword words, expect to update those snapshots (`npx vitest -u`), ideally deploying just after midnight.
 

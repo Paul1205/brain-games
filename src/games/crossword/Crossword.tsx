@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { useI18n } from '../../lib/context'
 import DailyBanner from '../../lib/DailyBanner'
-import { dailyRng, dateKey, getDailyResult, saveDailyResult, type DailyResult } from '../../lib/daily'
+import { clearProgress, dailyRng, dateKey, getDailyResult, loadProgress, saveDailyResult, saveProgress, type DailyResult } from '../../lib/daily'
 import { formatTime, recordResult } from '../../lib/stats'
 import { CLUE_BANKS } from './clues'
 import { generateCrossword, type Crossword as CW, type Direction, type PlacedWord } from './engine'
@@ -28,6 +28,28 @@ const cellsOf = (w: PlacedWord): Cell[] =>
     c: w.col + (w.dir === 'across' ? k : 0),
   }))
 
+/** What's saved while a daily crossword is in progress, so a reload picks up where you left off. */
+interface Progress {
+  entries: string[][]
+  seconds: number
+  revealed: string[]
+  checked: string[]
+}
+
+/** Identifies the exact grid, so progress saved for a different puzzle is never applied. */
+const fingerprint = (cw: CW) => cw.grid.map((row) => row.map((v) => v ?? '.').join('')).join('/')
+
+function validProgress(cw: CW, p: Progress | undefined): p is Progress {
+  if (!p || !Array.isArray(p.entries) || p.entries.length !== cw.rows) return false
+  if (!Array.isArray(p.revealed) || !Array.isArray(p.checked)) return false
+  return p.entries.every(
+    (row, r) =>
+      Array.isArray(row) &&
+      row.length === cw.cols &&
+      row.every((v, c) => v === '' || (cw.grid[r][c] !== null && typeof v === 'string' && /^[A-Z]$/.test(v))),
+  )
+}
+
 export default function Crossword({ daily = false }: { daily?: boolean }) {
   const { lang, t } = useI18n()
   const bank = CLUE_BANKS[lang]
@@ -37,12 +59,20 @@ export default function Crossword({ daily = false }: { daily?: boolean }) {
   const [saved] = useState(() => (daily ? getDailyResult(slot, today) : undefined))
   const [cw, setCw] = useState<CW>(() => generateCrossword(bank, daily ? { rng: dailyRng('crossword', today, lang) } : {}))
   const [showMistakes, setShowMistakes] = useState(true)
-  const [entries, setEntries] = useState<string[][]>(() => cw.grid.map((row) => row.map((v) => (saved && v) || '')))
+  // today's unfinished daily, if one was saved on this device
+  const [progress] = useState(() => {
+    if (!daily || saved) return undefined
+    const p = loadProgress<Progress>(slot, today, fingerprint(cw))
+    return validProgress(cw, p) ? p : undefined
+  })
+  const [entries, setEntries] = useState<string[][]>(
+    () => progress?.entries ?? cw.grid.map((row) => row.map((v) => (saved && v) || '')),
+  )
   const [cursor, setCursor] = useState<Cell>(() => ({ r: cw.words[0].row, c: cw.words[0].col }))
   const [dir, setDir] = useState<Direction>(cw.words[0].dir)
-  const [checked, setChecked] = useState<Set<string>>(new Set()) // cells marked wrong by "check"
-  const [revealed, setRevealed] = useState<Set<string>>(new Set())
-  const [seconds, setSeconds] = useState(saved?.seconds ?? 0)
+  const [checked, setChecked] = useState<Set<string>>(() => new Set(progress?.checked)) // cells marked wrong by "check"
+  const [revealed, setRevealed] = useState<Set<string>>(() => new Set(progress?.revealed))
+  const [seconds, setSeconds] = useState(saved?.seconds ?? progress?.seconds ?? 0)
   const recordedFor = useRef<CW | null>(null)
   const inputRef = useRef<HTMLInputElement>(null)
 
@@ -68,6 +98,13 @@ export default function Crossword({ daily = false }: { daily?: boolean }) {
       if (daily) saveDailyResult(slot, today, { seconds, mistakes: 0, helps: revealed.size })
     }
   }, [done, cw, revealed.size, seconds, saved, daily, slot, today])
+
+  // save progress on every letter and every second of the timer; drop it once solved
+  useEffect(() => {
+    if (!daily || saved) return
+    if (done) clearProgress(slot)
+    else saveProgress<Progress>(slot, today, fingerprint(cw), { entries, seconds, revealed: [...revealed], checked: [...checked] })
+  }, [daily, saved, done, slot, today, cw, entries, seconds, revealed, checked])
 
   const dailyResult: DailyResult | undefined = daily && done ? saved ?? { seconds, mistakes: 0, helps: revealed.size } : undefined
 

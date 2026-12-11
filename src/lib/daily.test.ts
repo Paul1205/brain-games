@@ -3,7 +3,18 @@ import { CLUE_BANKS } from '../games/crossword/clues'
 import { generateCrossword } from '../games/crossword/engine'
 import { generatePuzzle } from '../games/sudoku/engine'
 import { DAILY_DIFFICULTY } from '../games/sudoku/Sudoku'
-import { currentStreak, dailyRng, dateKey, formatCountdown, msUntilTomorrow, puzzleNumber, saveDailyResult } from './daily'
+import {
+  clearProgress,
+  currentStreak,
+  dailyRng,
+  dateKey,
+  formatCountdown,
+  loadProgress,
+  msUntilTomorrow,
+  puzzleNumber,
+  saveDailyResult,
+  saveProgress,
+} from './daily'
 
 const dailySudoku = (key: string) => generatePuzzle(DAILY_DIFFICULTY, dailyRng('sudoku', key)).puzzle.join('')
 const dailyCrossword = (key: string, lang: 'en' | 'ro') =>
@@ -95,5 +106,39 @@ describe('streaks', () => {
     saveDailyResult('sudoku', '2026-12-20', { seconds: 300, mistakes: 1, helps: 0 })
     saveDailyResult('sudoku', '2026-12-20', { seconds: 50, mistakes: 0, helps: 0 })
     expect(JSON.parse(store.get('brain-games:daily:sudoku')!)['2026-12-20'].seconds).toBe(300)
+  })
+})
+
+describe('in-progress saves', () => {
+  const store = new Map<string, string>()
+  beforeEach(() => {
+    store.clear()
+    globalThis.localStorage = {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => void store.set(k, v),
+      removeItem: (k: string) => void store.delete(k),
+    } as Storage
+  })
+
+  it('restores progress only for the same day and the same puzzle', () => {
+    saveProgress('sudoku', '2026-12-20', 'PUZZLE-A', { seconds: 42 })
+    expect(loadProgress('sudoku', '2026-12-20', 'PUZZLE-A')).toEqual({ seconds: 42 })
+    expect(loadProgress('sudoku', '2026-12-21', 'PUZZLE-A')).toBeUndefined() // next day: fresh puzzle
+    expect(loadProgress('sudoku', '2026-12-20', 'PUZZLE-B')).toBeUndefined() // generator changed: stale
+    expect(loadProgress('crossword-en', '2026-12-20', 'PUZZLE-A')).toBeUndefined() // other series
+  })
+  it("keeps only one day per series, so old days don't pile up", () => {
+    saveProgress('sudoku', '2026-12-20', 'A', { seconds: 1 })
+    saveProgress('sudoku', '2026-12-21', 'B', { seconds: 2 })
+    expect(store.size).toBe(1)
+    expect(loadProgress('sudoku', '2026-12-20', 'A')).toBeUndefined()
+    expect(loadProgress('sudoku', '2026-12-21', 'B')).toEqual({ seconds: 2 })
+  })
+  it('survives corrupted storage and can be cleared', () => {
+    store.set('brain-games:daily-progress:sudoku', '{not json')
+    expect(loadProgress('sudoku', '2026-12-20', 'A')).toBeUndefined()
+    saveProgress('sudoku', '2026-12-20', 'A', { seconds: 5 })
+    clearProgress('sudoku')
+    expect(loadProgress('sudoku', '2026-12-20', 'A')).toBeUndefined()
   })
 })

@@ -1,0 +1,99 @@
+import { beforeEach, describe, expect, it } from 'vitest'
+import { CLUE_BANKS } from '../games/crossword/clues'
+import { generateCrossword } from '../games/crossword/engine'
+import { generatePuzzle } from '../games/sudoku/engine'
+import { DAILY_DIFFICULTY } from '../games/sudoku/Sudoku'
+import { currentStreak, dailyRng, dateKey, formatCountdown, msUntilTomorrow, puzzleNumber, saveDailyResult } from './daily'
+
+const dailySudoku = (key: string) => generatePuzzle(DAILY_DIFFICULTY, dailyRng('sudoku', key)).puzzle.join('')
+const dailyCrossword = (key: string, lang: 'en' | 'ro') =>
+  generateCrossword(CLUE_BANKS[lang], { rng: dailyRng('crossword', key, lang) })
+    .grid.map((row) => row.map((c) => c ?? '.').join(''))
+    .join('/')
+
+describe('daily calendar', () => {
+  it('numbers puzzles from 11 Dec 2026, unaffected by daylight-saving changes', () => {
+    expect(puzzleNumber('2026-12-11')).toBe(1)
+    expect(puzzleNumber('2026-12-12')).toBe(2)
+    expect(puzzleNumber('2027-03-28')).toBe(108) // EU clocks go forward this day
+    expect(puzzleNumber('2027-03-29')).toBe(109)
+    expect(puzzleNumber('2027-12-11')).toBe(366)
+  })
+  it('formats local dates and countdowns', () => {
+    expect(dateKey(new Date(2027, 0, 5, 23, 59))).toBe('2027-01-05')
+    expect(msUntilTomorrow(new Date(2027, 0, 5, 23, 0, 0))).toBe(3_600_000)
+    expect(formatCountdown(3_723_000)).toBe('1:02:03')
+  })
+})
+
+describe('daily puzzles are the same for everyone', () => {
+  it('same date → same puzzle; different date → different puzzle', () => {
+    expect(dailySudoku('2026-12-11')).toBe(dailySudoku('2026-12-11'))
+    expect(dailySudoku('2026-12-11')).not.toBe(dailySudoku('2026-12-12'))
+    expect(dailyCrossword('2026-12-11', 'en')).toBe(dailyCrossword('2026-12-11', 'en'))
+    expect(dailyCrossword('2026-12-11', 'en')).not.toBe(dailyCrossword('2026-12-12', 'en'))
+  })
+
+  it('does not depend on the browser’s sort algorithm', () => {
+    const dates = ['2026-12-11', '2026-12-25', '2027-06-01']
+    const all = () => dates.map((k) => [dailySudoku(k), dailyCrossword(k, 'en'), dailyCrossword(k, 'ro')])
+    const expected = all()
+    // Swap in a different stable algorithm (insertion sort), which calls the comparator
+    // in a different order and number of times than V8's TimSort — as Safari or Firefox would.
+    const native = Array.prototype.sort
+    Array.prototype.sort = function <T>(this: T[], cmp?: (a: T, b: T) => number) {
+      const c = cmp ?? ((a: T, b: T) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0))
+      for (let i = 1; i < this.length; i++) {
+        const x = this[i]
+        let j = i - 1
+        while (j >= 0 && c(this[j], x) > 0) this[j + 1] = this[j--]
+        this[j + 1] = x
+      }
+      return this
+    }
+    try {
+      expect(all()).toEqual(expected)
+    } finally {
+      Array.prototype.sort = native
+    }
+  })
+
+  // Golden values: if these change, every player's daily puzzle changes. Only update
+  // them deliberately (e.g. when adding words), ideally on a day boundary.
+  it('pins the first daily puzzles', () => {
+    expect(dailySudoku('2026-12-11')).toMatchInlineSnapshot(`"002100709003924600010000000000208960007030500065407000000000090006549200908003100"`)
+    expect(dailyCrossword('2026-12-11', 'en')).toMatchInlineSnapshot(`"...F.K.ANDES/...A.N.....H/...L.I.....I/C..C.GIRAFFE/O..O.H.....L/MAGNET.....D/P.L...R...../A.A..MADRID./S.C...I...../S.ISLAND..../..E...B...../TORNADO...../......W....."`)
+    expect(dailyCrossword('2026-12-11', 'ro')).toMatchInlineSnapshot(`"...M......../...A.BERLIN./...N.U....../...G.C.BARZA/SUDOKU.U..../T.O..R.F.C.D/E.I..E.N.H.I/J.N..S.I.I.A/A.A..T.T.T.M/R..PRIMAVARA/.........R.N/....CAMILA.T"`)
+  })
+})
+
+describe('streaks', () => {
+  const store = new Map<string, string>()
+  beforeEach(() => {
+    store.clear()
+    globalThis.localStorage = {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => void store.set(k, v),
+    } as Storage
+  })
+  const solve = (key: string) => saveDailyResult('sudoku', key, { seconds: 100, mistakes: 0, helps: 0 })
+
+  it('counts consecutive days, keeps yesterday’s streak alive until today ends, and breaks on a gap', () => {
+    expect(currentStreak('sudoku', '2026-12-20')).toBe(0)
+    ;['2026-12-17', '2026-12-18', '2026-12-19'].forEach(solve)
+    expect(currentStreak('sudoku', '2026-12-20')).toBe(3) // today not played yet
+    solve('2026-12-20')
+    expect(currentStreak('sudoku', '2026-12-20')).toBe(4)
+    expect(currentStreak('sudoku', '2026-12-22')).toBe(0) // missed the 21st
+    expect(currentStreak('sudoku', '2027-01-01')).toBe(0)
+  })
+  it('streaks cross month and year boundaries', () => {
+    ;['2026-12-30', '2026-12-31', '2027-01-01'].forEach(solve)
+    expect(currentStreak('sudoku', '2027-01-01')).toBe(3)
+  })
+  it('keeps the first result of the day', () => {
+    saveDailyResult('sudoku', '2026-12-20', { seconds: 300, mistakes: 1, helps: 0 })
+    saveDailyResult('sudoku', '2026-12-20', { seconds: 50, mistakes: 0, helps: 0 })
+    expect(JSON.parse(store.get('brain-games:daily:sudoku')!)['2026-12-20'].seconds).toBe(300)
+  })
+})

@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useI18n } from '../../lib/context'
+import DailyBanner from '../../lib/DailyBanner'
+import { dailyRng, dateKey, getDailyResult, saveDailyResult, type DailyResult } from '../../lib/daily'
+import type { Rng } from '../../lib/random'
 import { formatTime, getStats, recordResult } from '../../lib/stats'
 import { boxOf, colOf, findConflicts, generatePuzzle, rowOf, type Difficulty, type Puzzle } from './engine'
 
@@ -15,8 +18,11 @@ interface State {
   done: boolean
 }
 
-function newState(difficulty: Difficulty): State {
-  const game = generatePuzzle(difficulty)
+/** The daily puzzle is always this difficulty, so everyone's times are comparable. */
+export const DAILY_DIFFICULTY: Difficulty = 'medium'
+
+function newState(difficulty: Difficulty, rng?: Rng): State {
+  const game = generatePuzzle(difficulty, rng)
   return {
     game,
     values: game.puzzle.slice(),
@@ -28,10 +34,25 @@ function newState(difficulty: Difficulty): State {
   }
 }
 
-export default function Sudoku() {
+/** Today's puzzle; if it was already solved on this device, show it finished. */
+function dailyState(key: string, saved: DailyResult | undefined): State {
+  const st = newState(DAILY_DIFFICULTY, dailyRng('sudoku', key))
+  if (!saved) return st
+  return { ...st, values: st.game.solution.slice(), seconds: saved.seconds, mistakes: saved.mistakes, hintsUsed: saved.helps, done: true }
+}
+
+export default function Sudoku({ daily = false }: { daily?: boolean }) {
   const { t } = useI18n()
-  const [difficulty, setDifficulty] = useState<Difficulty>('easy')
-  const [s, setS] = useState<State>(() => newState('easy'))
+  // fixed when the page opens, so playing past midnight keeps the same puzzle
+  const [today] = useState(() => dateKey())
+  const [difficulty, setDifficulty] = useState<Difficulty>(daily ? DAILY_DIFFICULTY : 'easy')
+  const [s, setS] = useState<State>(() => (daily ? dailyState(today, getDailyResult('sudoku', today)) : newState('easy')))
+  const dailyResult: DailyResult | undefined = daily && s.done ? { seconds: s.seconds, mistakes: s.mistakes, helps: s.hintsUsed } : undefined
+
+  // persist today's result (first completion only — saveDailyResult ignores repeats)
+  useEffect(() => {
+    if (dailyResult) saveDailyResult('sudoku', today, dailyResult)
+  }, [dailyResult?.seconds, today]) // eslint-disable-line react-hooks/exhaustive-deps
   const [selected, setSelected] = useState<number | null>(null)
   const [noteMode, setNoteMode] = useState(false)
   const [showMistakes, setShowMistakes] = useState(true)
@@ -143,7 +164,11 @@ export default function Sudoku() {
 
   return (
     <div className="game sudoku">
+      {daily && <DailyBanner game="sudoku" slot="sudoku" dateKey={today} result={dailyResult} />}
       <div className="toolbar">
+        {daily ? (
+          <span className="muted">{t(`sudoku.${DAILY_DIFFICULTY}`)}</span>
+        ) : (
         <div className="segmented" role="group" aria-label={t('sudoku.difficulty')}>
           {DIFFICULTIES.map((d) => (
             <button key={d} className={d === difficulty ? 'active' : ''} onClick={() => start(d)}>
@@ -151,6 +176,7 @@ export default function Sudoku() {
             </button>
           ))}
         </div>
+        )}
         <div className="meta">
           <span>⏱ {formatTime(s.seconds)}</span>
           <span>{t('sudoku.mistakes', { n: s.mistakes })}</span>
@@ -208,10 +234,10 @@ export default function Sudoku() {
         <label className="toggle">
           <input type="checkbox" checked={showMistakes} onChange={(e) => setShowMistakes(e.target.checked)} /> {t('highlightMistakes')}
         </label>
-        <button onClick={() => start(difficulty)}>{t('newPuzzle')}</button>
+        {!daily && <button onClick={() => start(difficulty)}>{t('newPuzzle')}</button>}
       </div>
 
-      {s.done && (
+      {s.done && !daily && (
         <div className="banner success">
           {t('sudoku.solved', { time: formatTime(s.seconds), m: s.mistakes, h: s.hintsUsed })}{' '}
           <button onClick={() => start(difficulty)}>{t('playAgain')}</button>

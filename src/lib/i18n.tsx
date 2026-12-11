@@ -14,6 +14,18 @@ function initialLang(): Lang {
   return typeof navigator !== 'undefined' && navigator.language?.toLowerCase().startsWith('ro') ? 'ro' : 'en'
 }
 
+/**
+ * English: 1 → one, else other.
+ * Romanian: 1 → one ("1 zi"); 0 and numbers ending in 01–19 → other ("5 zile", "101 zile");
+ * everything else takes "de" → many ("20 de zile", "100 de zile").
+ */
+function pluralForm(lang: Lang, n: number): 'one' | 'other' | 'many' {
+  if (n === 1) return 'one'
+  if (lang !== 'ro') return 'other'
+  const r = Math.abs(n) % 100
+  return n === 0 || (r >= 1 && r <= 19) ? 'other' : 'many'
+}
+
 export function I18nProvider({ children }: { children: ReactNode }) {
   const [lang, setLangState] = useState<Lang>(initialLang)
 
@@ -32,7 +44,10 @@ export function I18nProvider({ children }: { children: ReactNode }) {
 
   const t = useCallback<Translate>(
     (key, vars) => {
-      let s = STRINGS[lang][key] ?? STRINGS.en[key] ?? key
+      const table: Record<string, string> = STRINGS[lang]
+      // Count-dependent wording: `key.one` / `key.many` variants are picked from vars.n when present.
+      const form = typeof vars?.n === 'number' ? pluralForm(lang, vars.n) : 'other'
+      let s = (form !== 'other' && table[`${key}.${form}`]) || STRINGS[lang][key] || STRINGS.en[key] || key
       if (vars) for (const [k, v] of Object.entries(vars)) s = s.split(`{${k}}`).join(String(v))
       return s
     },

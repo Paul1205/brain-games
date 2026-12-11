@@ -67,3 +67,33 @@ describe('UI strings and guides', () => {
     }
   })
 })
+
+describe('plural forms', () => {
+  it('Romanian picks zi / zile / de zile and punct / puncte / de puncte correctly', async () => {
+    const { renderToString } = await import('react-dom/server')
+    const { createElement: h } = await import('react')
+    const { I18nProvider } = await import('../lib/i18n')
+    const { useI18n } = await import('../lib/context')
+    globalThis.localStorage = { getItem: () => 'ro', setItem: () => {} } as unknown as Storage
+    const out: string[] = []
+    const Probe = () => {
+      const { t } = useI18n()
+      for (const n of [0, 1, 2, 19, 20, 99, 100, 101, 119, 120, 1100]) out.push(`${t('daily.streak', { n })} | ${t('points', { n })}`)
+      return null
+    }
+    renderToString(h(I18nProvider, null, h(Probe)))
+    expect(out).toEqual([
+      '🔥 0 zile la rând | 0 puncte',
+      '🔥 1 zi la rând | 1 punct',
+      '🔥 2 zile la rând | 2 puncte',
+      '🔥 19 zile la rând | 19 puncte',
+      '🔥 20 de zile la rând | 20 de puncte',
+      '🔥 99 de zile la rând | 99 de puncte',
+      '🔥 100 de zile la rând | 100 de puncte',
+      '🔥 101 zile la rând | 101 puncte',
+      '🔥 119 zile la rând | 119 puncte',
+      '🔥 120 de zile la rând | 120 de puncte',
+      '🔥 1100 de zile la rând | 1100 de puncte',
+    ])
+  })
+})

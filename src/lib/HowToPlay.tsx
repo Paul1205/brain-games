@@ -5,14 +5,17 @@ import type { GameId } from './stats'
 
 const seenKey = (id: GameId) => `brain-games:howto-closed:${id}`
 
-/** Collapsible rules panel. Open on a player's first visit to a game, then remembers if they close it. */
-export default function HowToPlay({ game }: { game: GameId }) {
+/**
+ * Collapsible rules panel. Open on a player's first visit to a game, then remembers if they close it.
+ * `collapsed` starts it closed (daily pages: the puzzle should be the first thing people see).
+ */
+export default function HowToPlay({ game, collapsed = false }: { game: GameId; collapsed?: boolean }) {
   const { lang, t } = useI18n()
   const [open, setOpen] = useState(() => {
     try {
-      return localStorage.getItem(seenKey(game)) !== '1'
+      return !collapsed && localStorage.getItem(seenKey(game)) !== '1'
     } catch {
-      return true
+      return !collapsed
     }
   })
   const guide = GUIDES[game][lang]

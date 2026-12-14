@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useI18n } from './context'
 import { currentStreak, formatCountdown, msUntilTomorrow, puzzleNumber, type DailyGame, type DailyResult } from './daily'
+import { dailyShareText, shareText } from './share'
 import { formatTime } from './stats'
 
 interface Props {
@@ -36,25 +37,9 @@ export default function DailyBanner({ game, slot, dateKey, result }: Props) {
 
   const share = async () => {
     if (!result) return
-    const detail =
-      game === 'sudoku'
-        ? `${t('sudoku.mistakes', { n: result.mistakes })} · ${t('daily.hints', { n: result.helps })}`
-        : t('daily.revealed', { n: result.helps })
-    const url = `${location.origin}${location.pathname}#/daily/${game}`
-    const text = [`${title} ✅`, `⏱ ${formatTime(result.seconds)} · ${detail}`, streak > 1 ? t('daily.streak', { n: streak }) : '', url]
-      .filter(Boolean)
-      .join('\n')
-    try {
-      // Phones get the native share sheet; desktops copy to the clipboard.
-      if (navigator.share && matchMedia('(pointer: coarse)').matches) {
-        await navigator.share({ text })
-        return
-      }
-      await navigator.clipboard.writeText(text)
+    if ((await shareText(dailyShareText(t, game, n, result, streak))) === 'copied') {
       setCopied(true)
       setTimeout(() => setCopied(false), 2500)
-    } catch {
-      /* share cancelled or clipboard blocked */
     }
   }
 

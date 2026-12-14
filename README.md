@@ -4,9 +4,11 @@
 
 A collection of browser games in **English and Romanian** — no account, no backend, no ads. Progress, best scores and your language choice are stored in `localStorage`.
 
+It can be **installed** like an app (Add to Home Screen on phones, the install icon in desktop Chrome/Edge) and **works offline** after the first visit: a service worker keeps a copy of the whole site, about 200 KB. Each deploy replaces that copy; the newest version is picked up on the next visit online.
+
 ## Daily puzzles
 
-Every day at local midnight there is a new **Daily Mini**, **Daily Sudoku** (medium) and **Daily Crossword**, numbered from #1 on 11 Dec 2026 and the same for everyone (the crosswords are the same for everyone playing in the same language). There is no server: Sudoku and the crossword are generated in the browser from a seed derived from the date, and the mini is picked from a fixed pool in a fixed order, so every device gets the same puzzle. Progress is saved as you play (entries, notes, timer, revealed letters), so reloading or closing the tab picks up where you left off. Your first solve of the day is saved, extends your 🔥 streak, and can be shared as text. Links: `#/daily/mini`, `#/daily/sudoku`, `#/daily/crossword`.
+Every day at local midnight there is a new **Daily Mini**, **Daily Sudoku** (medium) and **Daily Crossword**, numbered from #1 on 11 Dec 2026 and the same for everyone (the crosswords are the same for everyone playing in the same language). There is no server: Sudoku and the crossword are generated in the browser from a seed derived from the date, and the mini is picked from a fixed pool in a fixed order, so every device gets the same puzzle. Progress is saved as you play (entries, notes, timer, revealed letters), so reloading or closing the tab picks up where you left off. Your first solve of the day is saved, extends your 🔥 streak, and can be shared as a spoiler-free emoji picture: the mini square by square (🟩 solved, 🟨 revealed, ⬛ black), the crossword one square per word (across, then down), and Sudoku by 3×3 box (🟩 clean, 🟨 hint used, 🟥 mistake made). Finishing any crossword, mini or Sudoku sets off confetti and pops up a card with your time wherever you are on the page. Links: `#/daily/mini`, `#/daily/sudoku`, `#/daily/crossword`.
 
 > ⚠️ Daily puzzles are a function of the generator code **and** the word banks. Changing either changes the puzzles for every date, including today. `src/lib/daily.test.ts` pins the first puzzles so this can't happen by accident; if you add crossword words, expect to update those snapshots (`npx vitest -u`), ideally deploying just after midnight. The same goes for the mini pool and its order (`src/games/mini/mini.test.ts`); the pool has 60 puzzles per language, so the Daily Mini repeats after 60 days unless it is extended.
 
@@ -28,7 +30,10 @@ npm install
 npm run dev      # http://localhost:5173
 npm test         # engine + content tests (vitest)
 npm run build    # static site in dist/
+npm run test:e2e # builds, serves and plays the site in Chromium (Playwright)
 ```
+
+The browser tests (`e2e/`) solve the daily mini and Sudoku, check the share text, use the on-screen keyboard in phone emulation, feed the site damaged saved data and reload it offline. They need Chromium once: `npx playwright install chromium` (or point `PW_CHROMIUM` at an installed Chromium). CI runs them on every pull request.
 
 ## Keyboard
 
@@ -40,6 +45,7 @@ npm run build    # static site in dist/
 - `src/games/sudoku/engine.ts` — bitmask backtracking solver with minimum-remaining-values ordering. Puzzles are made by removing cells in 180°-symmetric pairs from a random full grid, rejecting any removal that allows a second solution. Difficulty is approximated by clue count, which is a rough proxy (true difficulty depends on which solving techniques are required).
 - `src/games/crossword/engine.ts` — greedy placement over many randomized attempts, keeping the densest layout. Words may only touch at true crossings, so every run of letters in the grid is a real answer; tests verify this on 60 seeded grids.
 - `tools/mini/fill.py` — offline generator for the mini pool: symmetric black-square layouts where every square is checked both ways, filled by backtracking over common words that pass a dictionary check (Hunspell for Romanian), minus a reviewed blacklist and limited to a reviewed word list. The output is frozen in `src/games/mini/puzzles.ts`, and clues are hand-written in `src/games/mini/clues.<lang>.ts`; tests check every grid is dense and valid, every word has exactly one clue, and no clue contains its answer.
+- `vite-plugin-sw.ts` — generates `sw.js` at build time with the list of every built file and a hash of their contents as the cache name. Pages load from the network when online (falling back to the stored copy offline or after 4 s); the hashed JS/CSS and icons are served from the cache. Only registered in production builds.
 - Content banks: `trivia/questions.ts`, `facts/facts.ts`, `crossword/clues.ts`. Each trivia question and fact card holds both languages side by side; the crossword has one word bank per language. Tests check for duplicates, malformed answers, and that both translations of a trivia question keep the same answers in the same order.
 - Translations: UI text lives in `src/lib/strings.ts`, how-to-play guides in `src/lib/howto.ts`. To add a language, add it to `Lang`/`LANGS`, then fill in every `ro`-style entry — TypeScript and the tests will flag anything missing.
 

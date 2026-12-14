@@ -296,3 +296,24 @@ button.primary { background: var(--accent); color: var(--accent-text); border-co
 .crash h1 { font-size: 1.4rem; }
 .crash p { color: var(--muted); line-height: 1.5; }
 .crash-actions { display: flex; gap: 0.6rem; justify-content: center; flex-wrap: wrap; margin-top: 1.2rem; }
+
+/* celebration */
+.confetti { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 1000; }
+.solved-card {
+  position: fixed; left: 50%; bottom: max(1rem, env(safe-area-inset-bottom)); transform: translateX(-50%);
+  width: min(92vw, 380px); z-index: 999; text-align: center; padding: 1.2rem 1.2rem 1.1rem;
+  background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 18px;
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.25); animation: solved-in 0.35s cubic-bezier(0.2, 0.9, 0.3, 1.3);
+}
+.solved-card h2 { margin: 0.2rem 0 0.3rem; font-size: 1.5rem; }
+.solved-card p { margin: 0.2rem 0; }
+.solved-emoji { font-size: 2.2rem; line-height: 1; }
+.solved-time { font-size: 1.15rem; font-weight: 600; }
+.solved-grid { margin: 0.6rem auto 0; font-family: inherit; font-size: 1.05rem; line-height: 1.15; letter-spacing: 1px; }
+.solved-actions { display: flex; gap: 0.5rem; justify-content: center; margin-top: 0.9rem; }
+.solved-close {
+  position: absolute; top: 0.4rem; right: 0.5rem; width: 2.2rem; height: 2.2rem; padding: 0;
+  border: none; background: transparent; color: var(--muted); font-size: 1.5rem; line-height: 1; cursor: pointer;
+}
+@keyframes solved-in { from { opacity: 0; transform: translate(-50%, 30px) scale(0.95); } }
+@media (prefers-reduced-motion: reduce) { .solved-card { animation: none; } }

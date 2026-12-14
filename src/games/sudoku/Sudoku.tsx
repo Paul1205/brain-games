@@ -1,9 +1,12 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useI18n } from '../../lib/context'
 import DailyBanner from '../../lib/DailyBanner'
+import SolvedCard from '../../lib/SolvedCard'
+import { launchConfetti } from '../../lib/confetti'
 import { clearProgress, dailyRng, dateKey, getDailyResult, loadProgress, saveDailyResult, saveProgress, type DailyResult } from '../../lib/daily'
 import type { Rng } from '../../lib/random'
 import { formatTime, getStats, recordResult } from '../../lib/stats'
+import { HINTED, MISTAKE, sudokuShareGrid } from './shareGrid'
 import { boxOf, colOf, findConflicts, generatePuzzle, rowOf, type Difficulty, type Puzzle } from './engine'
 
 const DIFFICULTIES: Difficulty[] = ['easy', 'medium', 'hard', 'expert']
@@ -15,7 +18,11 @@ interface State {
   seconds: number
   mistakes: number
   hintsUsed: number
+  /** per 3×3 box: HINTED / MISTAKE bits, for the share picture */
+  boxMarks: number[]
   done: boolean
+  /** solved just now in this session (not reopened already solved): show the celebration */
+  celebrate: boolean
 }
 
 /** The daily puzzle is always this difficulty, so everyone's times are comparable. */
@@ -30,12 +37,14 @@ function newState(difficulty: Difficulty, rng?: Rng): State {
     seconds: 0,
     mistakes: 0,
     hintsUsed: 0,
+    boxMarks: new Array(9).fill(0),
     done: false,
+    celebrate: false,
   }
 }
 
 /** What's saved while a daily puzzle is in progress, so a reload picks up where you left off. */
-type Progress = Pick<State, 'values' | 'notes' | 'seconds' | 'mistakes' | 'hintsUsed'>
+type Progress = Pick<State, 'values' | 'notes' | 'seconds' | 'mistakes' | 'hintsUsed'> & { boxMarks?: number[] }
 
 /** Identifies the exact puzzle, so progress saved for a different one is never applied. */
 const fingerprint = (st: State) => st.game.puzzle.join('')
@@ -54,7 +63,10 @@ function dailyState(key: string, saved: DailyResult | undefined): State {
   }
   const p = loadProgress<Progress>('sudoku', key, fingerprint(st))
   if (!validProgress(st, p)) return st
-  return { ...st, values: p.values, notes: p.notes, seconds: p.seconds | 0, mistakes: p.mistakes | 0, hintsUsed: p.hintsUsed | 0 }
+  // boxMarks arrived later; progress saved before it simply shares as all green
+  const boxMarks =
+    Array.isArray(p.boxMarks) && p.boxMarks.length === 9 && p.boxMarks.every((m) => Number.isInteger(m)) ? p.boxMarks : st.boxMarks
+  return { ...st, values: p.values, notes: p.notes, seconds: p.seconds | 0, mistakes: p.mistakes | 0, hintsUsed: p.hintsUsed | 0, boxMarks }
 }
 
 export default function Sudoku({ daily = false }: { daily?: boolean }) {
@@ -62,8 +74,19 @@ export default function Sudoku({ daily = false }: { daily?: boolean }) {
   // fixed when the page opens, so playing past midnight keeps the same puzzle
   const [today] = useState(() => dateKey())
   const [difficulty, setDifficulty] = useState<Difficulty>(daily ? DAILY_DIFFICULTY : 'easy')
-  const [s, setS] = useState<State>(() => (daily ? dailyState(today, getDailyResult('sudoku', today)) : newState('easy')))
-  const dailyResult: DailyResult | undefined = daily && s.done ? { seconds: s.seconds, mistakes: s.mistakes, helps: s.hintsUsed } : undefined
+  const [saved] = useState(() => (daily ? getDailyResult('sudoku', today) : undefined))
+  const [s, setS] = useState<State>(() => (daily ? dailyState(today, saved) : newState('easy')))
+  const dailyResult: DailyResult | undefined =
+    daily && s.done
+      ? saved ?? { seconds: s.seconds, mistakes: s.mistakes, helps: s.hintsUsed, grid: sudokuShareGrid(s.boxMarks) }
+      : undefined
+  const celebratedFor = useRef<Puzzle | null>(null)
+  useEffect(() => {
+    if (s.celebrate && celebratedFor.current !== s.game) {
+      celebratedFor.current = s.game
+      launchConfetti()
+    }
+  }, [s.celebrate, s.game])
 
   // persist today's result (first completion only — saveDailyResult ignores repeats)
   useEffect(() => {
@@ -75,8 +98,8 @@ export default function Sudoku({ daily = false }: { daily?: boolean }) {
     if (!daily) return
     if (s.done) clearProgress('sudoku')
     else {
-      const { values, notes, seconds, mistakes, hintsUsed } = s
-      saveProgress<Progress>('sudoku', today, fingerprint(s), { values, notes, seconds, mistakes, hintsUsed })
+      const { values, notes, seconds, mistakes, hintsUsed, boxMarks } = s
+      saveProgress<Progress>('sudoku', today, fingerprint(s), { values, notes, seconds, mistakes, hintsUsed, boxMarks })
     }
   }, [daily, today, s])
   const [selected, setSelected] = useState<number | null>(null)
@@ -101,7 +124,7 @@ export default function Sudoku({ daily = false }: { daily?: boolean }) {
   const finishIfSolved = (next: State): State => {
     if (!next.done && next.values.every((v, i) => v === next.game.solution[i])) {
       recordResult('sudoku', { won: true, time: { variant: next.game.difficulty, seconds: next.seconds } })
-      return { ...next, done: true }
+      return { ...next, done: true, celebrate: true }
     }
     return next
   }
@@ -122,8 +145,13 @@ export default function Sudoku({ daily = false }: { daily?: boolean }) {
         values[selected] = values[selected] === digit ? 0 : digit
         notes[selected] = 0
         let mistakes = p.mistakes
+        let boxMarks = p.boxMarks
         if (digit && values[selected] === digit) {
-          if (digit !== p.game.solution[selected]) mistakes++
+          if (digit !== p.game.solution[selected]) {
+            mistakes++
+            boxMarks = boxMarks.slice()
+            boxMarks[boxOf(selected)] |= MISTAKE
+          }
           // clear this digit from peers' pencil marks
           for (let j = 0; j < 81; j++) {
             if (rowOf(j) === rowOf(selected) || colOf(j) === colOf(selected) || boxOf(j) === boxOf(selected)) {
@@ -131,7 +159,7 @@ export default function Sudoku({ daily = false }: { daily?: boolean }) {
             }
           }
         }
-        return finishIfSolved({ ...p, values, notes, mistakes })
+        return finishIfSolved({ ...p, values, notes, mistakes, boxMarks })
       })
     },
     [selected, noteMode],
@@ -152,8 +180,10 @@ export default function Sudoku({ daily = false }: { daily?: boolean }) {
       values[target] = p.game.solution[target]
       const notes = p.notes.slice()
       notes[target] = 0
+      const boxMarks = p.boxMarks.slice()
+      boxMarks[boxOf(target)] |= HINTED
       setSelected(target)
-      return finishIfSolved({ ...p, values, notes, hintsUsed: p.hintsUsed + 1 })
+      return finishIfSolved({ ...p, values, notes, boxMarks, hintsUsed: p.hintsUsed + 1 })
     })
   }
 
@@ -268,6 +298,15 @@ export default function Sudoku({ daily = false }: { daily?: boolean }) {
           {t('sudoku.solved', { time: formatTime(s.seconds), m: s.mistakes, h: s.hintsUsed })}{' '}
           <button onClick={() => start(difficulty)}>{t('playAgain')}</button>
         </div>
+      )}
+      {s.done && s.celebrate && (
+        <SolvedCard
+          daily={dailyResult && { game: 'sudoku', slot: 'sudoku', dateKey: today, result: dailyResult }}
+          seconds={s.seconds}
+          detail={`${t('sudoku.mistakes', { n: s.mistakes })} · ${t('daily.hints', { n: s.hintsUsed })}`}
+          onNewPuzzle={daily ? undefined : () => start(difficulty)}
+          onClose={() => setS((p) => ({ ...p, celebrate: false }))}
+        />
       )}
     </div>
   )

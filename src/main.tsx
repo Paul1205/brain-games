@@ -14,3 +14,12 @@ createRoot(document.getElementById('root')!).render(
     </ErrorBoundary>
   </StrictMode>,
 )
+
+// keep a copy of the app on the device so it opens and plays offline (built site only: in dev it would cache stale code)
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').catch(() => {
+      // unsupported or blocked (e.g. private mode): the site still works online
+    })
+  })
+}

@@ -66,6 +66,8 @@ export interface DailyResult {
   mistakes: number
   /** Sudoku hints, or crossword squares revealed. */
   helps: number
+  /** Emoji picture of how the solve went, for sharing (e.g. 🟩 solved unaided, 🟨 needed help). */
+  grid?: string
 }
 
 const resultsKey = (slot: string) => `brain-games:daily:${slot}`
@@ -73,7 +75,11 @@ const resultsKey = (slot: string) => `brain-games:daily:${slot}`
 type Results = Record<string, DailyResult> // by date key
 
 const isDailyResult = (v: unknown): v is DailyResult =>
-  isPlainObject(v) && isCount(v.seconds) && isCount(v.mistakes) && isCount(v.helps)
+  isPlainObject(v) &&
+  isCount(v.seconds) &&
+  isCount(v.mistakes) &&
+  isCount(v.helps) &&
+  (v.grid === undefined || (typeof v.grid === 'string' && v.grid.length <= 400))
 
 /** `slot` identifies the puzzle series, e.g. "sudoku" or "crossword-ro". Malformed entries are skipped. */
 export function getDailyResults(slot: string): Results {

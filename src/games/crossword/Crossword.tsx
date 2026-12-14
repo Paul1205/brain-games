@@ -1,6 +1,9 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { useI18n } from '../../lib/context'
 import DailyBanner from '../../lib/DailyBanner'
+import SolvedCard from '../../lib/SolvedCard'
+import { launchConfetti } from '../../lib/confetti'
+import { classicShareGrid, miniShareGrid } from './shareGrid'
 import { clearProgress, dailyRng, dateKey, getDailyResult, loadProgress, saveDailyResult, saveProgress, type DailyResult } from '../../lib/daily'
 import { formatTime, recordResult } from '../../lib/stats'
 import { CLUE_BANKS } from './clues'
@@ -92,8 +95,11 @@ export default function Crossword({ daily = false, variant = 'classic' }: { dail
   const [revealed, setRevealed] = useState<Set<string>>(() => new Set(progress?.revealed))
   const [seconds, setSeconds] = useState(saved?.seconds ?? progress?.seconds ?? 0)
   const recordedFor = useRef<CW | null>(null)
+  // the puzzle whose "solved" card was closed
+  const [dismissedFor, setDismissedFor] = useState<CW | null>(null)
   const inputRef = useRef<HTMLInputElement>(null)
 
+  const shareGrid = mini ? miniShareGrid : classicShareGrid
   const done = useMemo(
     () => cw.grid.every((row, r) => row.every((v, c) => v === null || entries[r][c] === v)),
     [cw, entries],
@@ -118,9 +124,10 @@ export default function Crossword({ daily = false, variant = 'classic' }: { dail
       recordedFor.current = cw
       if (saved) return // reopened an already-solved daily: nothing new to record
       recordResult(game, { won: revealed.size === 0, time: { variant: 'standard', seconds } })
-      if (daily) saveDailyResult(slot, today, { seconds, mistakes: 0, helps: revealed.size })
+      if (daily) saveDailyResult(slot, today, { seconds, mistakes: 0, helps: revealed.size, grid: shareGrid(cw, revealed) })
+      launchConfetti()
     }
-  }, [done, cw, revealed.size, seconds, saved, daily, slot, today, game])
+  }, [done, cw, revealed, seconds, saved, daily, slot, today, game, shareGrid])
 
   // save progress on every letter and every second of the timer; drop it once solved
   useEffect(() => {
@@ -129,7 +136,10 @@ export default function Crossword({ daily = false, variant = 'classic' }: { dail
     else saveProgress<Progress>(slot, today, fingerprint(cw), { entries, seconds, revealed: [...revealed], checked: [...checked] })
   }, [daily, saved, done, slot, today, cw, entries, seconds, revealed, checked])
 
-  const dailyResult: DailyResult | undefined = daily && done ? saved ?? { seconds, mistakes: 0, helps: revealed.size } : undefined
+  const dailyResult: DailyResult | undefined =
+    daily && done ? saved ?? { seconds, mistakes: 0, helps: revealed.size, grid: shareGrid(cw, revealed) } : undefined
+  // pops up when the last letter goes in, not when reopening a daily solved earlier
+  const showSolved = done && !saved && dismissedFor !== cw
 
   const newPuzzle = () => {
     let next: CW
@@ -459,6 +469,15 @@ export default function Crossword({ daily = false, variant = 'classic' }: { dail
           {revealed.size ? t('cw.helped') : t('cw.solved', { time: formatTime(seconds) })}{' '}
           <button onClick={newPuzzle}>{t('newPuzzle')}</button>
         </div>
+      )}
+      {showSolved && (
+        <SolvedCard
+          daily={dailyResult && { game, slot, dateKey: today, result: dailyResult }}
+          seconds={seconds}
+          detail={revealed.size ? t('daily.revealed', { n: revealed.size }) : undefined}
+          onNewPuzzle={daily ? undefined : newPuzzle}
+          onClose={() => setDismissedFor(cw)}
+        />
       )}
     </div>
   )

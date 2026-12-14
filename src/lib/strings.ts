@@ -127,6 +127,8 @@ const en = {
   'daily.revealed': 'Letters revealed: {n}',
   'daily.share': 'Share result',
   'daily.copied': 'Copied to clipboard!',
+  'solved.title': 'Solved!',
+  'solved.close': 'Close',
   'daily.next': 'Next puzzle in {time}',
   'daily.practice': 'Keep playing random puzzles →',
 }
@@ -255,6 +257,8 @@ const ro: Record<StringKey, string> = {
   'daily.revealed': 'Litere dezvăluite: {n}',
   'daily.share': 'Distribuie rezultatul',
   'daily.copied': 'Copiat în clipboard!',
+  'solved.title': 'Rezolvat!',
+  'solved.close': 'Închide',
   'daily.next': 'Următorul puzzle în {time}',
   'daily.practice': 'Joacă în continuare puzzle-uri aleatorii →',
 }

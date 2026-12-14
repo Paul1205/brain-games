@@ -1,3 +1,5 @@
+import { isCount, isPlainObject, readJsonObject } from './storage'
+
 export type GameId = 'sudoku' | 'trivia' | 'crossword' | 'mini' | 'facts' | 'scramble'
 
 export interface GameStats {
@@ -11,12 +13,22 @@ export interface GameStats {
 
 const KEY = 'brain-games:stats:v1'
 
-function readAll(): Partial<Record<GameId, GameStats>> {
-  try {
-    return JSON.parse(localStorage.getItem(KEY) ?? '{}')
-  } catch {
-    return {}
+/** Saved stats for one game, keeping only well-formed fields; anything malformed reads as a fresh start. */
+function cleanStats(value: unknown): GameStats {
+  if (!isPlainObject(value) || !isCount(value.played) || !isCount(value.won)) return { played: 0, won: 0 }
+  const s: GameStats = { played: value.played, won: value.won }
+  if (isCount(value.bestScore)) s.bestScore = value.bestScore
+  if (isPlainObject(value.bestTimes)) {
+    const times = Object.entries(value.bestTimes).filter((e): e is [string, number] => isCount(e[1]))
+    if (times.length) s.bestTimes = Object.fromEntries(times)
   }
+  return s
+}
+
+function readAll(): Partial<Record<GameId, GameStats>> {
+  const out: Partial<Record<GameId, GameStats>> = {}
+  for (const [id, value] of Object.entries(readJsonObject(KEY))) out[id as GameId] = cleanStats(value)
+  return out
 }
 
 export function getStats(id: GameId): GameStats {

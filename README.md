@@ -21,6 +21,8 @@ Every day at local midnight there is a new **Daily Mini**, **Daily Sudoku** (med
 
 ## Run it
 
+Needs **npm 11.10 or newer**, which comes with Node 24 or 26 (Node 22 ships npm 10; upgrade with `npm install -g npm@11`). `.npmrc` sets `min-release-age=7`, so npm never installs a package version published less than 7 days ago: a hijacked release is usually caught and pulled within that time. Older npm would silently ignore that setting, so `engine-strict` makes it refuse to run instead.
+
 ```bash
 npm install
 npm run dev      # http://localhost:5173

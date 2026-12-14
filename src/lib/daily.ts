@@ -1,4 +1,5 @@
 import { seededRng, type Rng } from './random'
+import { isCount, isPlainObject, readJsonObject } from './storage'
 
 /**
  * Daily puzzles are generated from the date alone, so everyone gets the same puzzle
@@ -71,13 +72,14 @@ const resultsKey = (slot: string) => `brain-games:daily:${slot}`
 
 type Results = Record<string, DailyResult> // by date key
 
-/** `slot` identifies the puzzle series, e.g. "sudoku" or "crossword-ro". */
+const isDailyResult = (v: unknown): v is DailyResult =>
+  isPlainObject(v) && isCount(v.seconds) && isCount(v.mistakes) && isCount(v.helps)
+
+/** `slot` identifies the puzzle series, e.g. "sudoku" or "crossword-ro". Malformed entries are skipped. */
 export function getDailyResults(slot: string): Results {
-  try {
-    return JSON.parse(localStorage.getItem(resultsKey(slot)) ?? '{}')
-  } catch {
-    return {}
-  }
+  const out: Results = {}
+  for (const [key, value] of Object.entries(readJsonObject(resultsKey(slot)))) if (isDailyResult(value)) out[key] = value
+  return out
 }
 
 export function getDailyResult(slot: string, key: string): DailyResult | undefined {
@@ -130,8 +132,9 @@ const progressKey = (slot: string) => `brain-games:daily-progress:${slot}`
 /** Progress saved for this date and this exact puzzle, if any. */
 export function loadProgress<T>(slot: string, key: string, puzzle: string): T | undefined {
   try {
-    const saved = JSON.parse(localStorage.getItem(progressKey(slot)) ?? 'null') as SavedProgress<T> | null
-    return saved && saved.date === key && saved.puzzle === puzzle ? saved.data : undefined
+    const saved: unknown = JSON.parse(localStorage.getItem(progressKey(slot)) ?? 'null')
+    // the caller still validates `data` against its puzzle before using it
+    return isPlainObject(saved) && saved.date === key && saved.puzzle === puzzle ? (saved.data as T) : undefined
   } catch {
     return undefined
   }

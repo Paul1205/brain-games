@@ -9,12 +9,14 @@ import {
   dailyRng,
   dateKey,
   formatCountdown,
+  getDailyResult,
   loadProgress,
   msUntilTomorrow,
   puzzleNumber,
   saveDailyResult,
   saveProgress,
 } from './daily'
+import { getStats, recordResult } from './stats'
 
 const dailySudoku = (key: string) => generatePuzzle(DAILY_DIFFICULTY, dailyRng('sudoku', key)).puzzle.join('')
 const dailyCrossword = (key: string, lang: 'en' | 'ro') =>
@@ -140,5 +142,60 @@ describe('in-progress saves', () => {
     saveProgress('sudoku', '2026-12-20', 'A', { seconds: 5 })
     clearProgress('sudoku')
     expect(loadProgress('sudoku', '2026-12-20', 'A')).toBeUndefined()
+  })
+})
+
+describe('corrupted saved data never crashes the app', () => {
+  const store = new Map<string, string>()
+  beforeEach(() => {
+    store.clear()
+    globalThis.localStorage = {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => void store.set(k, v),
+      removeItem: (k: string) => void store.delete(k),
+    } as Storage
+  })
+
+  // anything another page on the origin, a browser extension or a hand edit could leave behind
+  const junk = ['null', '[]', '[1,2]', '5', '"text"', 'true', '{not json', '', '{"2026-12-14": null}', '{"2026-12-14": 5}', '{"2026-12-14": {"seconds": "9"}}', '{"2026-12-14": {"seconds": -1, "mistakes": 0, "helps": 0}}']
+
+  it.each(junk)('daily results stored as %j read as "not solved"', (raw) => {
+    store.set('brain-games:daily:sudoku', raw)
+    expect(getDailyResult('sudoku', '2026-12-14')).toBeUndefined()
+    expect(currentStreak('sudoku', '2026-12-14')).toBe(0)
+    // and saving still works, replacing the junk with a real result
+    saveDailyResult('sudoku', '2026-12-14', { seconds: 90, mistakes: 1, helps: 0 })
+    expect(getDailyResult('sudoku', '2026-12-14')).toEqual({ seconds: 90, mistakes: 1, helps: 0 })
+  })
+
+  it('keeps the good days when only some saved days are malformed', () => {
+    store.set('brain-games:daily:sudoku', JSON.stringify({ '2026-12-13': { seconds: 60, mistakes: 0, helps: 0 }, '2026-12-14': 'oops' }))
+    expect(getDailyResult('sudoku', '2026-12-13')).toEqual({ seconds: 60, mistakes: 0, helps: 0 })
+    expect(currentStreak('sudoku', '2026-12-14')).toBe(1)
+  })
+
+  it.each(junk)('progress stored as %j is ignored', (raw) => {
+    store.set('brain-games:daily-progress:sudoku', raw)
+    expect(loadProgress('sudoku', '2026-12-14', 'PUZZLE')).toBeUndefined()
+  })
+
+  it.each([...junk, '{"sudoku": null}', '{"sudoku": {"played": "3", "won": 1}}'])(
+    'stats stored as %j read as a fresh start and can be recorded again',
+    (raw) => {
+      store.set('brain-games:stats:v1', raw)
+      expect(getStats('sudoku')).toEqual({ played: 0, won: 0 })
+      expect(recordResult('sudoku', { won: true, time: { variant: 'easy', seconds: 100 } })).toEqual({
+        played: 1,
+        won: 1,
+        bestTimes: { easy: 100 },
+      })
+    },
+  )
+
+  it('keeps well-formed stats and drops only the malformed fields', () => {
+    store.set('brain-games:stats:v1', JSON.stringify({ sudoku: { played: 4, won: 2, bestScore: 'x', bestTimes: { easy: 80, hard: 'slow' } } }))
+    expect(getStats('sudoku')).toEqual({ played: 4, won: 2, bestTimes: { easy: 80 } })
+    store.set('brain-games:stats:v1', JSON.stringify({ sudoku: { played: 3, won: 1, bestTimes: 7 } }))
+    expect(getStats('sudoku')).toEqual({ played: 3, won: 1 })
   })
 })

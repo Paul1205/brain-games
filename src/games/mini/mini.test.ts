@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { LANGS } from '../../lib/strings'
 import { extractRuns } from '../crossword/engine'
-import { dailyMiniIndex, MINI_CLUES, miniPuzzle, parseMini, randomMiniIndex } from './mini'
+import FIRST_60_DAYS from './first-60-days.json'
+import { dailyMiniIndex, MINI_BATCHES, MINI_CLUES, miniPuzzle, parseMini, randomMiniIndex } from './mini'
 import { MINI_PUZZLES } from './puzzles'
 
 const fold = (s: string) =>
@@ -20,12 +21,12 @@ describe.each(LANGS.map((l) => l.id))('mini crossword pool (%s)', (lang) => {
   const pool = MINI_PUZZLES[lang]
   const clues = MINI_CLUES[lang]
 
-  it('has 60 distinct puzzles, half 5×5 and half 6×6', () => {
-    expect(pool).toHaveLength(60)
+  it('has 180 distinct puzzles, half 5×5 and half 6×6', () => {
+    expect(pool).toHaveLength(180)
     expect(new Set(pool).size).toBe(pool.length)
     const sizes = pool.map((p) => p.split('/').length)
-    expect(sizes.filter((n) => n === 5)).toHaveLength(30)
-    expect(sizes.filter((n) => n === 6)).toHaveLength(30)
+    expect(sizes.filter((n) => n === 5)).toHaveLength(90)
+    expect(sizes.filter((n) => n === 6)).toHaveLength(90)
   })
 
   it.each(pool.map((p, i) => [i, p]))('puzzle %i is a dense, valid grid', (_, source) => {
@@ -74,6 +75,24 @@ describe.each(LANGS.map((l) => l.id))('mini crossword pool (%s)', (lang) => {
       }
       const nums = cw.numbers.flat().filter((n): n is number => n !== null)
       expect(nums).toEqual(nums.map((_, k) => k + 1))
+    }
+  })
+
+  it('keeps the first 60 days exactly as they were before the pool grew', () => {
+    // captured from the 60-puzzle pool: adding puzzles must never change a day already scheduled
+    const days = FIRST_60_DAYS[lang]
+    expect(days).toHaveLength(60)
+    days.forEach((source, k) => expect(pool[dailyMiniIndex(lang, addDays('2026-12-11', k))], `day ${k + 1}`).toBe(source))
+  })
+
+  it('plays each batch of new puzzles after the earlier ones', () => {
+    for (const [b, start] of MINI_BATCHES.entries()) {
+      const end = MINI_BATCHES[b + 1] ?? pool.length
+      for (let k = start; k < end; k++) {
+        const i = dailyMiniIndex(lang, addDays('2026-12-11', k))
+        expect(i).toBeGreaterThanOrEqual(start)
+        expect(i).toBeLessThan(end)
+      }
     }
   })
 

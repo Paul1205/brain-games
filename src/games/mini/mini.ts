@@ -31,12 +31,22 @@ export function parseMini(source: string, clues: Record<string, string>): Crossw
   return { rows, cols, grid, numbers, words }
 }
 
-/** The pool in a fixed shuffled order per language, so consecutive days don't follow generation order. */
+/**
+ * Where each batch of puzzles starts in the pool. New puzzles are only ever appended as a new batch,
+ * so the days already scheduled keep their puzzle: the first 60 (puzzles #1–#60 from 11 Dec 2026)
+ * play in exactly the order they always had, then the next batch, and so on.
+ */
+export const MINI_BATCHES = [0, 60]
+
+/** The pool in a fixed shuffled order per language, batch by batch, so days don't follow generation order. */
 function poolOrder(lang: Lang): number[] {
-  return shuffle(
-    MINI_PUZZLES[lang].map((_, i) => i),
-    dailyRng('mini', 'pool-order', lang),
-  )
+  const n = MINI_PUZZLES[lang].length
+  return MINI_BATCHES.flatMap((start, b) => {
+    const end = MINI_BATCHES[b + 1] ?? n
+    const indices = Array.from({ length: end - start }, (_, k) => start + k)
+    // batch 0 keeps the seed it has always used
+    return shuffle(indices, dailyRng('mini', b === 0 ? 'pool-order' : `pool-order-${b}`, lang))
+  })
 }
 
 /** Index into the pool for a given day; cycles through every puzzle before repeating. */

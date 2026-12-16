@@ -36,7 +36,7 @@ export function parseMini(source: string, clues: Record<string, string>): Crossw
  * so the days already scheduled keep their puzzle: the first 60 (puzzles #1–#60 from 11 Dec 2026)
  * play in exactly the order they always had, then the next batch, and so on.
  */
-export const MINI_BATCHES = [0, 60]
+export const MINI_BATCHES = [0, 60, 180]
 
 /** The pool in a fixed shuffled order per language, batch by batch, so days don't follow generation order. */
 function poolOrder(lang: Lang): number[] {

@@ -14,7 +14,7 @@ export interface GameStats {
 const KEY = 'brain-games:stats:v1'
 
 /** Saved stats for one game, keeping only well-formed fields; anything malformed reads as a fresh start. */
-function cleanStats(value: unknown): GameStats {
+export function cleanStats(value: unknown): GameStats {
   if (!isPlainObject(value) || !isCount(value.played) || !isCount(value.won)) return { played: 0, won: 0 }
   const s: GameStats = { played: value.played, won: value.won }
   if (isCount(value.bestScore)) s.bestScore = value.bestScore

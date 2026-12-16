@@ -21,7 +21,7 @@ export default function App() {
   const stats = current.id === 'stats' && !current.daily
   const title = game
     ? dailyOk
-      ? t('daily.title', { game: t(`daily.${current.id as DailyGame}`), n: puzzleNumber(dateKey()) })
+      ? t('daily.title', { game: t(`daily.${current.id as DailyGame}`), n: puzzleNumber(current.date ?? dateKey()) })
       : t(`game.${game.id}`)
     : stats
       ? t('stats.title')
@@ -69,8 +69,9 @@ export default function App() {
         <main>
           <Suspense fallback={<p className="muted loading">{t('loading')}</p>}>
             <Game
-              key={`${current.daily ? 'daily-' : ''}${game.id}${game.restartOnLanguageChange ? `-${lang}` : ''}`}
+              key={`${current.daily ? `daily-${current.date ?? ''}-` : ''}${game.id}${game.restartOnLanguageChange ? `-${lang}` : ''}`}
               daily={dailyOk}
+              date={dailyOk ? current.date : undefined}
             />
           </Suspense>
         </main>
@@ -92,7 +93,9 @@ export default function App() {
       </header>
       <section className="daily-section">
         <h2>{t('daily.heading')}</h2>
-        <p className="muted">{t('daily.sub')}</p>
+        <p className="muted">
+          {t('daily.sub')} <a href="#/stats">{t('daily.archiveLink')}</a>
+        </p>
         <div className="daily-cards">
           {DAILY_GAMES.map((id) => {
             // word games have a separate series per language

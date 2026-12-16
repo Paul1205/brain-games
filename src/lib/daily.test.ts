@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { CLUE_BANKS } from '../games/crossword/clues'
 import { generateCrossword } from '../games/crossword/engine'
 import { generatePuzzle } from '../games/sudoku/engine'
-import { DAILY_DIFFICULTY } from '../games/sudoku/Sudoku'
+import { dailyDifficulty, WEEKLY_RAMP_FROM } from '../games/sudoku/daily'
 import {
   clearProgress,
   currentStreak,
@@ -10,6 +10,7 @@ import {
   dateKey,
   formatCountdown,
   getDailyResult,
+  isArchiveDate,
   loadProgress,
   msUntilTomorrow,
   puzzleNumber,
@@ -18,7 +19,7 @@ import {
 } from './daily'
 import { getStats, recordResult } from './stats'
 
-const dailySudoku = (key: string) => generatePuzzle(DAILY_DIFFICULTY, dailyRng('sudoku', key)).puzzle.join('')
+const dailySudoku = (key: string) => generatePuzzle(dailyDifficulty(key), dailyRng('sudoku', key)).puzzle.join('')
 const dailyCrossword = (key: string, lang: 'en' | 'ro') =>
   generateCrossword(CLUE_BANKS[lang], { rng: dailyRng('crossword', key, lang) })
     .grid.map((row) => row.map((c) => c ?? '.').join(''))
@@ -197,5 +198,51 @@ describe('corrupted saved data never crashes the app', () => {
     expect(getStats('sudoku')).toEqual({ played: 4, won: 2, bestTimes: { easy: 80 } })
     store.set('brain-games:stats:v1', JSON.stringify({ sudoku: { played: 3, won: 1, bestTimes: 7 } }))
     expect(getStats('sudoku')).toEqual({ played: 3, won: 1 })
+  })
+})
+
+describe('archive', () => {
+  it('opens past days from puzzle #1 up to yesterday, and nothing else', () => {
+    const today = '2026-12-16'
+    expect(isArchiveDate('2026-12-11', today)).toBe(true)
+    expect(isArchiveDate('2026-12-15', today)).toBe(true)
+    expect(isArchiveDate('2026-12-16', today)).toBe(false) // today is the normal daily
+    expect(isArchiveDate('2026-12-17', today)).toBe(false)
+    expect(isArchiveDate('2026-12-10', today)).toBe(false) // before puzzle #1
+    expect(isArchiveDate('2027-02-30', '2027-06-01')).toBe(false)
+    expect(isArchiveDate('16-12-2026', today)).toBe(false)
+  })
+
+  it('late solves from the archive count as solved but never toward a streak', () => {
+    const store = new Map<string, string>()
+    globalThis.localStorage = {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => void store.set(k, v),
+    } as Storage
+    saveDailyResult('sudoku', '2026-12-14', { seconds: 100, mistakes: 0, helps: 0 })
+    saveDailyResult('sudoku', '2026-12-15', { seconds: 100, mistakes: 0, helps: 0, late: true })
+    saveDailyResult('sudoku', '2026-12-16', { seconds: 100, mistakes: 0, helps: 0 })
+    expect(getDailyResult('sudoku', '2026-12-15')?.late).toBe(true)
+    expect(currentStreak('sudoku', '2026-12-16')).toBe(1)
+  })
+})
+
+describe('daily sudoku difficulty', () => {
+  it('is medium every day before the weekly ramp, so no puzzle already played changes', () => {
+    for (let d = new Date(2026, 11, 11); dateKey(d) < WEEKLY_RAMP_FROM; d.setDate(d.getDate() + 1)) {
+      expect(dailyDifficulty(dateKey(d)), dateKey(d)).toBe('medium')
+    }
+  })
+  it('then ramps from easy on Monday to expert on Sunday, every week', () => {
+    const week = ['2027-01-04', '2027-01-05', '2027-01-06', '2027-01-07', '2027-01-08', '2027-01-09', '2027-01-10']
+    expect(week.map(dailyDifficulty)).toEqual(['easy', 'easy', 'medium', 'medium', 'hard', 'hard', 'expert'])
+    expect(dailyDifficulty('2027-03-28')).toBe('expert') // a Sunday, the day EU clocks change
+    expect(dailyDifficulty('2027-12-27')).toBe('easy') // a Monday
+  })
+  it('pins the first ramped puzzles', () => {
+    expect(dailySudoku('2027-01-04').split('').filter((c) => c !== '0').length).toBeGreaterThan(
+      dailySudoku('2027-01-10').split('').filter((c) => c !== '0').length,
+    ) // Monday's easy grid gives more clues than Sunday's expert one
+    expect(dailySudoku('2027-01-10')).toMatchInlineSnapshot(`"000007000500304070080020300890010000300405001050070086006040010030601000000000000"`)
   })
 })

@@ -45,6 +45,16 @@ export function dailyRng(game: DailyGame, key: string, variant = ''): Rng {
   return seededRng(hash(`brain-games/daily/${game}/${variant}/${key}`))
 }
 
+/**
+ * A past day's puzzle that can still be played from the archive: a real YYYY-MM-DD date from
+ * puzzle #1 up to yesterday.
+ */
+export function isArchiveDate(key: string, today: string = dateKey()): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(key) || key >= today || puzzleNumber(key) < 1) return false
+  const [y, m, d] = key.split('-').map(Number)
+  return dateKey(new Date(y, m - 1, d)) === key // rejects 2027-02-30 and the like
+}
+
 export function msUntilTomorrow(now: Date = new Date()): number {
   const next = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1)
   return next.getTime() - now.getTime()
@@ -68,18 +78,21 @@ export interface DailyResult {
   helps: number
   /** Emoji picture of how the solve went, for sharing (e.g. 🟩 solved unaided, 🟨 needed help). */
   grid?: string
+  /** Solved from the archive after its day: counts as solved, but not toward streaks. */
+  late?: boolean
 }
 
 const resultsKey = (slot: string) => `brain-games:daily:${slot}`
 
 type Results = Record<string, DailyResult> // by date key
 
-const isDailyResult = (v: unknown): v is DailyResult =>
+export const isDailyResult = (v: unknown): v is DailyResult =>
   isPlainObject(v) &&
   isCount(v.seconds) &&
   isCount(v.mistakes) &&
   isCount(v.helps) &&
-  (v.grid === undefined || (typeof v.grid === 'string' && v.grid.length <= 400))
+  (v.grid === undefined || (typeof v.grid === 'string' && v.grid.length <= 400)) &&
+  (v.late === undefined || typeof v.late === 'boolean')
 
 /** `slot` identifies the puzzle series, e.g. "sudoku" or "crossword-ro". Malformed entries are skipped. */
 export function getDailyResults(slot: string): Results {
@@ -104,11 +117,13 @@ export function saveDailyResult(slot: string, key: string, result: DailyResult):
 }
 
 /**
- * Consecutive days solved, ending today (or yesterday, if today isn't solved yet).
- * `solvedToday` counts today even if its result hasn't been written yet.
+ * Consecutive days solved on the day, ending today (or yesterday, if today isn't solved yet).
+ * Puzzles caught up on later from the archive don't count. `solvedToday` counts today even if its
+ * result hasn't been written yet.
  */
 export function currentStreak(slot: string, today: string = dateKey(), solvedToday = false): number {
-  const results: Record<string, unknown> = getDailyResults(slot)
+  const results: Record<string, unknown> = {}
+  for (const [key, r] of Object.entries(getDailyResults(slot))) if (!r.late) results[key] = true
   if (solvedToday) results[today] = true
   const [y, m, d] = today.split('-').map(Number)
   const day = (offset: number) => dateKey(new Date(y, m - 1, d - offset))

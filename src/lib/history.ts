@@ -30,12 +30,16 @@ export interface Solve {
   seconds: number
   /** Solved without hints or reveals. */
   unaided: boolean
+  /** Caught up on later, from the archive. */
+  late: boolean
 }
 
 export interface SeriesSummary {
   solved: number
   unaided: number
-  /** Consecutive days solved ending today, or yesterday if today isn't solved yet. */
+  /** Solved later from the archive (not part of any streak). */
+  late: number
+  /** Consecutive days solved on the day, ending today, or yesterday if today isn't solved yet. */
   current: number
   best: number
   bestTime?: number
@@ -49,8 +53,9 @@ export function summarize(results: Record<string, DailyResult>, today: string = 
   const solves: Solve[] = Object.entries(results)
     .filter(([date]) => DATE.test(date) && date <= today)
     .sort(([a], [b]) => (a < b ? -1 : 1))
-    .map(([date, r]) => ({ date, seconds: r.seconds, unaided: r.helps === 0 }))
-  const solvedOn = new Set(solves.map((s) => s.date))
+    .map(([date, r]) => ({ date, seconds: r.seconds, unaided: r.helps === 0, late: r.late === true }))
+  // streaks count puzzles solved on their own day; catching up from the archive doesn't extend them
+  const solvedOn = new Set(solves.filter((s) => !s.late).map((s) => s.date))
   let day = solvedOn.has(today) ? today : addDays(today, -1)
   let current = 0
   while (solvedOn.has(day)) {
@@ -61,6 +66,7 @@ export function summarize(results: Record<string, DailyResult>, today: string = 
   return {
     solved: solves.length,
     unaided: solves.filter((s) => s.unaided).length,
+    late: solves.filter((s) => s.late).length,
     current,
     best: bestStreak([...solvedOn]),
     bestTime: times.length ? Math.min(...times) : undefined,
@@ -69,7 +75,7 @@ export function summarize(results: Record<string, DailyResult>, today: string = 
   }
 }
 
-export type DayState = 'unaided' | 'helped' | 'missed' | 'today' | 'future' | 'none'
+export type DayState = 'unaided' | 'helped' | 'late' | 'missed' | 'today' | 'future' | 'none'
 
 export interface CalendarDay {
   date: string
@@ -79,7 +85,8 @@ export interface CalendarDay {
 
 /**
  * `weeks` rows of Monday-to-Sunday days, the last row holding today. Days before puzzle #1
- * had no puzzle ('none'); today unsolved is still open ('today'), not missed.
+ * had no puzzle ('none'); today unsolved is still open ('today'), not missed; a missed day solved
+ * later from the archive is 'late'.
  */
 export function calendar(results: Record<string, DailyResult>, weeks: number, today: string = dateKey()): CalendarDay[][] {
   const [y, m, d] = today.split('-').map(Number)
@@ -90,7 +97,7 @@ export function calendar(results: Record<string, DailyResult>, weeks: number, to
       const date = addDays(start, w * 7 + i)
       const r = results[date]
       if (date > today) return { date, state: 'future' }
-      if (r) return { date, state: r.helps === 0 ? 'unaided' : 'helped', seconds: r.seconds }
+      if (r) return { date, state: r.late ? 'late' : r.helps === 0 ? 'unaided' : 'helped', seconds: r.seconds }
       if (puzzleNumber(date) < 1) return { date, state: 'none' }
       return { date, state: date === today ? 'today' : 'missed' }
     }),

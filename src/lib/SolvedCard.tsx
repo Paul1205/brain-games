@@ -6,7 +6,7 @@ import { formatTime } from './stats'
 
 interface Props {
   /** Daily puzzles get a share button; practice games pass `onNewPuzzle` instead. */
-  daily?: { game: DailyGame; slot: string; dateKey: string; result: DailyResult }
+  daily?: { game: DailyGame; slot: string; dateKey: string; result: DailyResult; archive?: boolean }
   seconds: number
   /** Extra line under the time, e.g. letters revealed. */
   detail?: ReactNode
@@ -32,7 +32,7 @@ export default function SolvedCard({ daily, seconds, detail, onNewPuzzle, onClos
 
   const share = async () => {
     if (!daily) return
-    const streak = currentStreak(daily.slot, daily.dateKey, true)
+    const streak = daily.archive ? 0 : currentStreak(daily.slot, daily.dateKey, true)
     const text = dailyShareText(t, daily.game, puzzleNumber(daily.dateKey), daily.result, streak)
     if ((await shareText(text)) === 'copied') {
       setCopied(true)

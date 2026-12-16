@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useI18n } from './context'
-import { currentStreak, formatCountdown, msUntilTomorrow, puzzleNumber, type DailyGame, type DailyResult } from './daily'
+import { currentStreak, dateKey as todayKey, formatCountdown, msUntilTomorrow, puzzleNumber, type DailyGame, type DailyResult } from './daily'
+import { addDays } from './history'
 import { dailyShareText, shareText } from './share'
 import { formatTime } from './stats'
 
@@ -10,22 +11,29 @@ interface Props {
   slot: string
   dateKey: string
   result?: DailyResult
+  /** A past day's puzzle opened from the archive. */
+  archive?: boolean
 }
 
 /** Header for a daily puzzle: number, date, streak; once solved, the result, share and countdown. */
-export default function DailyBanner({ game, slot, dateKey, result }: Props) {
+export default function DailyBanner({ game, slot, dateKey, result, archive = false }: Props) {
   const { lang, t } = useI18n()
   const [now, setNow] = useState(() => Date.now())
   const [copied, setCopied] = useState(false)
   const n = puzzleNumber(dateKey)
-  const streak = currentStreak(slot, dateKey, Boolean(result))
+  // a puzzle caught up on later isn't part of a streak, so its page doesn't show one
+  const streak = archive ? 0 : currentStreak(slot, dateKey, Boolean(result))
+  const today = todayKey()
+  const prev = n > 1 ? addDays(dateKey, -1) : undefined
+  const next = archive ? addDays(dateKey, 1) : undefined
+  const link = (key: string) => (key === today ? `#/daily/${game}` : `#/daily/${game}/${key}`)
 
   const solved = Boolean(result)
   useEffect(() => {
-    if (!solved) return
+    if (!solved || archive) return
     const timer = setInterval(() => setNow(Date.now()), 1000)
     return () => clearInterval(timer)
-  }, [solved])
+  }, [solved, archive])
 
   const [y, m, d] = dateKey.split('-').map(Number)
   const date = new Date(y, m - 1, d).toLocaleDateString(lang === 'ro' ? 'ro-RO' : 'en-GB', {
@@ -46,10 +54,22 @@ export default function DailyBanner({ game, slot, dateKey, result }: Props) {
   return (
     <div className={`daily-banner ${result ? 'solved' : ''}`}>
       <div className="daily-head">
-        <span className="daily-badge">{t('daily.badge')}</span>
+        <span className={`daily-badge ${archive ? 'archive' : ''}`}>{t(archive ? 'daily.archive' : 'daily.badge')}</span>
         <b>{title}</b>
         <span className="muted">{date}</span>
         {streak > 0 && <span className="streak">{t('daily.streak', { n: streak })}</span>}
+        <nav className="daily-nav" aria-label={t('daily.navLabel')}>
+          {prev && (
+            <a href={link(prev)} aria-label={t('daily.prevLabel', { n: n - 1 })}>
+              ‹ #{n - 1}
+            </a>
+          )}
+          {next && (
+            <a href={link(next)} aria-label={next === today ? t('daily.todayLabel') : t('daily.nextLabel', { n: n + 1 })}>
+              {next === today ? t('daily.today') : `#${n + 1} ›`}
+            </a>
+          )}
+        </nav>
       </div>
       {result ? (
         <div className="daily-result">
@@ -64,11 +84,11 @@ export default function DailyBanner({ game, slot, dateKey, result }: Props) {
           <button className="primary" onClick={share}>
             {copied ? t('daily.copied') : t('daily.share')}
           </button>
-          <span className="muted">{t('daily.next', { time: formatCountdown(msUntilTomorrow(new Date(now))) })}</span>
+          {!archive && <span className="muted">{t('daily.next', { time: formatCountdown(msUntilTomorrow(new Date(now))) })}</span>}
           <a href={`#/${game}`}>{t('daily.practice')}</a>
         </div>
       ) : (
-        <p className="muted daily-intro">{t('daily.intro')}</p>
+        <p className="muted daily-intro">{t(archive ? 'daily.archiveIntro' : 'daily.intro')}</p>
       )}
     </div>
   )

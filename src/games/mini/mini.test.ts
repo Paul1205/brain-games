@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
+import { dateKey, puzzleNumber } from '../../lib/daily'
 import { LANGS } from '../../lib/strings'
 import { extractRuns } from '../crossword/engine'
-import FIRST_60_DAYS from './first-60-days.json'
+import SCHEDULED_DAYS from './scheduled-days.json'
 import { dailyMiniIndex, MINI_BATCHES, MINI_CLUES, miniPuzzle, parseMini, randomMiniIndex } from './mini'
 import { MINI_PUZZLES } from './puzzles'
 
@@ -21,12 +22,18 @@ describe.each(LANGS.map((l) => l.id))('mini crossword pool (%s)', (lang) => {
   const pool = MINI_PUZZLES[lang]
   const clues = MINI_CLUES[lang]
 
-  it('has 180 distinct puzzles, half 5×5 and half 6×6', () => {
-    expect(pool).toHaveLength(180)
+  it('has 300 distinct puzzles, half 5×5 and half 6×6', () => {
+    expect(pool).toHaveLength(300)
     expect(new Set(pool).size).toBe(pool.length)
     const sizes = pool.map((p) => p.split('/').length)
-    expect(sizes.filter((n) => n === 5)).toHaveLength(90)
-    expect(sizes.filter((n) => n === 6)).toHaveLength(90)
+    expect(sizes.filter((n) => n === 5)).toHaveLength(150)
+    expect(sizes.filter((n) => n === 6)).toHaveLength(150)
+  })
+
+  it('has at least 90 days of new puzzles left before they start repeating', () => {
+    // Fails 90 days before the pool runs out: time to append another batch (see README).
+    const left = pool.length - puzzleNumber(dateKey())
+    expect(left, `the daily mini repeats in ${left} days`).toBeGreaterThanOrEqual(90)
   })
 
   it.each(pool.map((p, i) => [i, p]))('puzzle %i is a dense, valid grid', (_, source) => {
@@ -78,10 +85,11 @@ describe.each(LANGS.map((l) => l.id))('mini crossword pool (%s)', (lang) => {
     }
   })
 
-  it('keeps the first 60 days exactly as they were before the pool grew', () => {
-    // captured from the 60-puzzle pool: adding puzzles must never change a day already scheduled
-    const days = FIRST_60_DAYS[lang]
-    expect(days).toHaveLength(60)
+  it('keeps every day already scheduled exactly as it was before the pool grew', () => {
+    // days 1–180, captured from the 180-puzzle pool (days 1–60 already from the 60-puzzle one):
+    // adding puzzles must never change a day that players may already have seen
+    const days = SCHEDULED_DAYS[lang]
+    expect(days).toHaveLength(180)
     days.forEach((source, k) => expect(pool[dailyMiniIndex(lang, addDays('2026-12-11', k))], `day ${k + 1}`).toBe(source))
   })
 

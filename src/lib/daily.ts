@@ -74,7 +74,7 @@ const resultsKey = (slot: string) => `brain-games:daily:${slot}`
 
 type Results = Record<string, DailyResult> // by date key
 
-const isDailyResult = (v: unknown): v is DailyResult =>
+export const isDailyResult = (v: unknown): v is DailyResult =>
   isPlainObject(v) &&
   isCount(v.seconds) &&
   isCount(v.mistakes) &&

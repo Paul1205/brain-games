@@ -240,7 +240,7 @@ export default function Sudoku({ daily = false }: { daily?: boolean }) {
         </div>
       </div>
 
-      <div className="sudoku-board" role="grid" aria-label={t('sudoku.board')}>
+      <div className="sudoku-board" role="group" aria-label={t('sudoku.board')}>
         {s.values.map((v, i) => {
           const sel = selected
           const related =

@@ -40,7 +40,7 @@ npm run size     # after a build: fails if the home page's download is over budg
 npm run test:e2e # builds, serves and plays the site in Chromium (Playwright)
 ```
 
-The browser tests (`e2e/`) solve the daily mini and Sudoku, check the share text, use the on-screen keyboard in phone emulation, feed the site damaged saved data and reload it offline. They need Chromium once: `npx playwright install chromium` (or point `PW_CHROMIUM` at an installed Chromium). CI runs them on every pull request.
+The browser tests (`e2e/`) solve the daily mini and Sudoku, check the share text, use the on-screen keyboard in phone emulation, feed the site damaged saved data and reload it offline. They need Chromium once: `npx playwright install chromium` (or point `PW_CHROMIUM` at an installed Chromium). CI runs them on every pull request. `e2e/a11y.e2e.ts` also scans every page, in light and dark mode, plus a trivia question and the solved card, with axe-core against the WCAG 2.1 A/AA rules, and fails on any violation. That catches missing labels, broken ARIA and low contrast. It can't judge whether the site is pleasant with a keyboard or screen reader; that still takes a person.
 
 `npm run size` (`tools/check-size.mjs`) gzips what the home page downloads — `index.html`, the app script and the stylesheet — and fails if it is over **90 KB** (the app script alone 85 KB, the stylesheet 6 KB, any game or page fetched on demand 50 KB). Today the home page is about 82 KB, of which ~60 KB is React. CI runs it after every build, so a heavy dependency or a word bank accidentally pulled into the main script fails the pull request instead of slowing every visit. To raise a limit, change it in that file on purpose.
 

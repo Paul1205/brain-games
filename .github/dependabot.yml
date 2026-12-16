@@ -22,5 +22,7 @@ updates:
       day: monday
     cooldown:
       default-days: 7
+    # the default of 5 open PRs silently held back configure-pages v6 while five other bumps were open
+    open-pull-requests-limit: 10
     commit-message:
       prefix: ci

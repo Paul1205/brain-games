@@ -27,6 +27,8 @@ jobs:
   # Plays the built site in a real browser: daily puzzles, sharing, phone keyboard, offline mode.
   e2e:
     runs-on: ubuntu-latest
+    # a stalled download fails the run in minutes instead of GitHub's 6-hour default
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -34,8 +36,28 @@ jobs:
           node-version: 26
           cache: npm
       - run: npm ci
-      - run: npx playwright install --with-deps chromium
-      - run: npm run test:e2e
+      - id: pw
+        run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+      # Chromium is the same for a given Playwright version, so it is downloaded once and reused
+      - id: browsers
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}-chromium
+      - if: steps.browsers.outputs.cache-hit != 'true'
+        timeout-minutes: 5
+        run: npx playwright install chromium
+      # The runner image already has almost every library Chromium needs; installing them with
+      # apt took 10 minutes once on a slow mirror, so only do it if the browser can't start.
+      - timeout-minutes: 10
+        run: |
+          if node -e "require('@playwright/test').chromium.launch().then((b) => b.close())"; then
+            echo "Chromium starts; no system packages needed"
+          else
+            npx playwright install-deps chromium
+          fi
+      - timeout-minutes: 10
+        run: npm run test:e2e
       - if: failure()
         uses: actions/upload-artifact@v4
         with:

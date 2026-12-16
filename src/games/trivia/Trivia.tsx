@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
 import { useI18n } from '../../lib/context'
-import { sample, shuffle } from '../../lib/random'
+import { shuffle } from '../../lib/random'
 import { getStats, recordResult } from '../../lib/stats'
 import { CATEGORIES, QUESTIONS, type CategoryId, type Question } from './questions'
+import { loadSeen, pickRound, saveSeen } from './rotation'
 
 const ROUND = 10
 const SECONDS = 20
@@ -21,8 +22,10 @@ interface Round {
 
 function makeRound(cat: CategoryId | 'all'): Round {
   const pool = cat === 'all' ? QUESTIONS : QUESTIONS.filter((q) => q.c === cat)
+  const { picked, seen } = pickRound(pool, loadSeen(), ROUND)
+  saveSeen(seen)
   return {
-    questions: sample(pool, ROUND).map((q) => ({ ...q, order: shuffle([0, 1, 2, 3]) })),
+    questions: picked.map((q) => ({ ...q, order: shuffle([0, 1, 2, 3]) })),
     index: 0,
     score: 0,
     correct: 0,

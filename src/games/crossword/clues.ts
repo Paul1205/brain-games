@@ -1,5 +1,7 @@
 import type { Lang } from '../../lib/strings'
-import type { ClueEntry } from './engine'
+import { dailyRng } from '../../lib/daily'
+import { EN_MORE, RO_MORE } from './clues.more'
+import { generateCrossword, type ClueEntry, type Crossword } from './engine'
 
 /** English word bank for Crossword and Word Scramble. Answers: A–Z only. */
 const EN: ClueEntry[] = [
@@ -243,7 +245,33 @@ const RO: ClueEntry[] = [
   { answer: 'COZONAC', clue: 'Prăjitură tradițională de sărbători, adesea cu nucă' },
 ]
 
-export const CLUE_BANKS: Record<Lang, ClueEntry[]> = { en: EN, ro: RO }
+/** Every word: Word Scramble, practice crosswords, and daily crosswords from GROWN_FROM on. */
+export const CLUE_BANKS: Record<Lang, ClueEntry[]> = { en: [...EN, ...EN_MORE], ro: [...RO, ...RO_MORE] }
+
+/**
+ * The first daily crossword drawn from the grown bank. Earlier days keep the original lists, so
+ * their puzzles (in the archive, or half-solved today) never change. Must not be before the day
+ * the grown bank ships.
+ */
+export const GROWN_FROM = '2026-12-21'
+
+/**
+ * Each crossword is built from this many words picked at random from the bank. Building from
+ * the whole bank would take ~10x longer (it grows with the candidates), and the sample keeps any
+ * one word from coming back often: the generator places long words first, so without it the
+ * same long words would appear most days.
+ */
+export const CANDIDATES = 40
+
+/** The daily crossword for a YYYY-MM-DD day, the same for everyone. */
+export function dailyCrossword(lang: Lang, day: string): Crossword {
+  const rng = dailyRng('crossword', day, lang)
+  if (day < GROWN_FROM) return generateCrossword({ en: EN, ro: RO }[lang], { rng })
+  return generateCrossword(CLUE_BANKS[lang], { rng, pool: CANDIDATES })
+}
+
+/** A random crossword for practice. */
+export const practiceCrossword = (lang: Lang): Crossword => generateCrossword(CLUE_BANKS[lang], { pool: CANDIDATES })
 
 /** English bank, kept for backwards compatibility. */
 export const CLUE_BANK = EN

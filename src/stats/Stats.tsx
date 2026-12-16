@@ -1,8 +1,10 @@
+import { useState } from 'react'
 import { DAILY_GAMES, GAMES } from '../games'
 import { useI18n } from '../lib/context'
 import { dateKey, getDailyResults, type DailyGame } from '../lib/daily'
 import { calendar, summarize, type SeriesSummary } from '../lib/history'
 import { formatTime, getStats, type GameStats } from '../lib/stats'
+import Backup from './Backup'
 
 const WEEKS = 6
 const RECENT = 14
@@ -12,6 +14,8 @@ const SUDOKU_LEVELS = ['easy', 'medium', 'hard', 'expert'] as const
 /** Everything here is read from this browser's saved data: there is no server. */
 export default function Stats() {
   const { lang, t } = useI18n()
+  // bumped after a restore, so everything below is read again from storage
+  const [, setRestored] = useState(0)
   const today = dateKey()
   const fmt = new Intl.DateTimeFormat(lang === 'ro' ? 'ro-RO' : 'en-GB', { day: 'numeric', month: 'short' })
   const day = (key: string) => {
@@ -92,6 +96,8 @@ export default function Stats() {
           </tbody>
         </table>
       </div>
+
+      <Backup onRestored={() => setRestored((n) => n + 1)} />
     </div>
   )
 

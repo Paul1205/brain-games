@@ -383,3 +383,8 @@ a.cal-day:hover { outline: 2px solid var(--accent); outline-offset: 1px; }
 .stats-table thead th, .stats-table th[scope='row'] { white-space: normal; }
 .stats-card > p a { color: var(--accent); font-weight: 600; text-decoration: none; }
 @media (max-width: 480px) { .stats-table { font-size: 0.9rem; } }
+
+.stats-backup { margin-top: 0.5rem; }
+.stats-backup .actions { justify-content: flex-start; }
+.stats-backup .banner { margin-top: 0.75rem; text-align: left; }
+.banner.error { background: var(--bad-soft); border: 1px solid var(--bad); }

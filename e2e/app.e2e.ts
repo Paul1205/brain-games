@@ -175,6 +175,38 @@ test('stats page: streak calendar, solve times and personal bests from saved dat
   await expect(tile(page.getByRole('region', { name: 'Sudoku-ul zilei' }), 'Rezolvate')).toHaveText('1')
 })
 
+test('backup: download progress, lose it, and restore it from the file', async ({ page }) => {
+  await page.addInitScript(() => {
+    if (sessionStorage.getItem('seeded')) return
+    sessionStorage.setItem('seeded', '1')
+    const solve = (seconds: number) => ({ seconds, mistakes: 0, helps: 0 })
+    localStorage.setItem('brain-games:daily:mini-en', JSON.stringify({ '2026-12-13': solve(70), '2026-12-14': solve(65) }))
+    localStorage.setItem('brain-games:stats:v1', JSON.stringify({ trivia: { played: 4, won: 2, bestScore: 1500 } }))
+  })
+  await page.clock.setFixedTime(new Date('2026-12-14T12:00:00'))
+  await page.goto('./#/stats')
+  const downloading = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Download backup' }).click()
+  const download = await downloading
+  expect(download.suggestedFilename()).toBe('brain-games-backup-2026-12-14.json')
+  const file = await download.path()
+
+  // a new phone, or Safari clearing a site after a week away
+  await page.evaluate(() => localStorage.clear())
+  await page.reload()
+  const mini = page.getByRole('region', { name: 'Daily Mini' })
+  await expect(mini.getByText('No solves yet.')).toBeVisible()
+
+  const restore = page.getByLabel('Restore from file')
+  await restore.setInputFiles({ name: 'photo.json', mimeType: 'application/json', buffer: Buffer.from('{"hello":1}') })
+  await expect(page.getByRole('status')).toHaveText("That file isn't a Brain Games backup.")
+
+  await restore.setInputFiles(file)
+  await expect(page.getByRole('status')).toHaveText('Restored. Daily results added: 2. Games updated: 1.')
+  await expect(mini.locator('.stat-tile').filter({ hasText: 'Current streak' }).locator('dd')).toHaveText('2 days')
+  await expect(page.locator('.stats-table tbody tr').filter({ hasText: 'Trivia' }).locator('td').first()).toHaveText('4')
+})
+
 test('archive: a missed day opens from the stats calendar, and solving it late keeps streaks honest', async ({ page }) => {
   await captureShares(page)
   await page.clock.setFixedTime(new Date('2026-12-14T12:00:00'))

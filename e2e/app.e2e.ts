@@ -155,7 +155,7 @@ test('stats page: streak calendar, solve times and personal bests from saved dat
   await expect(tile(mini, 'Best time')).toHaveText('1:01')
   await expect(tile(mini, 'Average time')).toHaveText('1:34')
   await expect(mini.locator('.cal-grid .cal-day.unaided')).toHaveCount(3)
-  await expect(mini.getByRole('listitem', { name: '12 Dec: solved with help (2:20)' })).toBeVisible()
+  await expect(mini.getByRole('link', { name: '12 Dec: solved with help (2:20)' })).toBeVisible()
   await expect(mini.locator('.time-bars li')).toHaveCount(4)
 
   const sudoku = page.getByRole('region', { name: 'Daily Sudoku' })
@@ -173,6 +173,53 @@ test('stats page: streak calendar, solve times and personal bests from saved dat
   // the word games keep a separate daily series per language
   await expect(page.getByRole('region', { name: 'Rebusul mini al zilei' })).toContainText('Nicio rezolvare încă.')
   await expect(tile(page.getByRole('region', { name: 'Sudoku-ul zilei' }), 'Rezolvate')).toHaveText('1')
+})
+
+test('archive: a missed day opens from the stats calendar, and solving it late keeps streaks honest', async ({ page }) => {
+  await captureShares(page)
+  await page.clock.setFixedTime(new Date('2026-12-14T12:00:00'))
+  await page.goto('./#/stats')
+  const mini = page.getByRole('region', { name: 'Daily Mini' })
+  await expect(mini.getByText('No solves yet.')).toBeVisible()
+
+  // nothing solved yet, so go via today's puzzle and step back to #1
+  await page.goto('./#/daily/mini')
+  await expect(page.locator('.daily-banner .daily-badge')).toHaveText('Daily')
+  await page.getByRole('link', { name: 'Previous puzzle, #3' }).click()
+  await page.getByRole('link', { name: 'Previous puzzle, #2' }).click()
+  await page.getByRole('link', { name: 'Previous puzzle, #1' }).click()
+  await expect(page).toHaveURL(/#\/daily\/mini\/2026-12-11$/)
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(/Daily Mini #1/)
+  await expect(page.locator('.daily-banner .daily-badge')).toHaveText('Archive')
+  await expect(page.getByRole('link', { name: /Previous puzzle/ })).toHaveCount(0)
+
+  await typeMini(page, MINI_EN_DAY_ONE)
+  const card = page.getByRole('dialog', { name: 'Solved!' })
+  await card.getByRole('button', { name: 'Share result' }).click()
+  const [text] = await shared(page)
+  expect(text).toContain('#1')
+  expect(text).not.toContain('streak') // a late solve has no streak to brag about
+  // an archive puzzle keeps its own in-progress save (cleared once solved) and never replaces today's
+  const progress = (slot: string) => page.evaluate((s) => localStorage.getItem(`brain-games:daily-progress:${s}`), slot)
+  expect(JSON.parse((await progress('mini-en'))!).date).toBe('2026-12-14')
+  expect(await progress('mini-en:archive')).toBeNull()
+
+  await page.goto('./#/stats')
+  await expect(mini.locator('.stat-tile').filter({ hasText: 'Solved' }).locator('dd')).toHaveText('1')
+  await expect(mini.locator('.stat-tile').filter({ hasText: 'Current streak' }).locator('dd')).toHaveText('0 days')
+  await expect(mini.getByRole('link', { name: /^11 Dec: solved later, from the archive/ })).toHaveCount(1)
+
+  // the calendar opens a missed day straight away
+  await mini.getByRole('link', { name: '12 Dec: missed' }).click()
+  await expect(page).toHaveURL(/#\/daily\/mini\/2026-12-12$/)
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(/Daily Mini #2/)
+  await page.getByRole('link', { name: 'Next puzzle, #3' }).click()
+  await page.getByRole('link', { name: "Today's puzzle" }).click()
+  await expect(page).toHaveURL(/#\/daily\/mini$/)
+
+  // days with no puzzle (yet) aren't in the archive
+  await page.goto('./#/daily/mini/2026-12-20')
+  await expect(page.getByRole('heading', { name: 'Brain Games', level: 1 })).toBeVisible()
 })
 
 test('damaged saved data does not take the site down', async ({ page }) => {
@@ -231,6 +278,12 @@ test('games download separately: the home page fetches none up front, a link fet
   expect(await early()).toEqual([])
 
   await page.goto('./#/daily/sudoku')
+  await page.reload()
+  await expect(page.locator('.sudoku-board .cell')).toHaveCount(81)
+  expect(await early()).toEqual(['Sudoku'])
+
+  // a link into the archive preloads its game too
+  await page.goto('./#/daily/sudoku/2026-12-11')
   await page.reload()
   await expect(page.locator('.sudoku-board .cell')).toHaveCount(81)
   expect(await early()).toEqual(['Sudoku'])

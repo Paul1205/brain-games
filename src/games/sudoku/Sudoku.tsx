@@ -56,12 +56,12 @@ function validProgress(st: State, p: Progress | undefined): p is Progress {
 }
 
 /** Today's puzzle: finished if already solved on this device, otherwise resumed from saved progress. */
-function dailyState(key: string, saved: DailyResult | undefined): State {
+function dailyState(key: string, saved: DailyResult | undefined, progressSlot: string): State {
   const st = newState(DAILY_DIFFICULTY, dailyRng('sudoku', key))
   if (saved) {
     return { ...st, values: st.game.solution.slice(), seconds: saved.seconds, mistakes: saved.mistakes, hintsUsed: saved.helps, done: true }
   }
-  const p = loadProgress<Progress>('sudoku', key, fingerprint(st))
+  const p = loadProgress<Progress>(progressSlot, key, fingerprint(st))
   if (!validProgress(st, p)) return st
   // boxMarks arrived later; progress saved before it simply shares as all green
   const boxMarks =
@@ -69,16 +69,19 @@ function dailyState(key: string, saved: DailyResult | undefined): State {
   return { ...st, values: p.values, notes: p.notes, seconds: p.seconds | 0, mistakes: p.mistakes | 0, hintsUsed: p.hintsUsed | 0, boxMarks }
 }
 
-export default function Sudoku({ daily = false }: { daily?: boolean }) {
+export default function Sudoku({ daily = false, date }: { daily?: boolean; date?: string }) {
   const { t } = useI18n()
   // fixed when the page opens, so playing past midnight keeps the same puzzle
-  const [today] = useState(() => dateKey())
+  // the puzzle's day: today, or a past day opened from the archive
+  const [today] = useState(() => date ?? dateKey())
+  // an archive puzzle keeps its own in-progress save, so it never replaces today's
+  const progressSlot = date ? 'sudoku:archive' : 'sudoku'
   const [difficulty, setDifficulty] = useState<Difficulty>(daily ? DAILY_DIFFICULTY : 'easy')
   const [saved] = useState(() => (daily ? getDailyResult('sudoku', today) : undefined))
-  const [s, setS] = useState<State>(() => (daily ? dailyState(today, saved) : newState('easy')))
+  const [s, setS] = useState<State>(() => (daily ? dailyState(today, saved, progressSlot) : newState('easy')))
   const dailyResult: DailyResult | undefined =
     daily && s.done
-      ? saved ?? { seconds: s.seconds, mistakes: s.mistakes, helps: s.hintsUsed, grid: sudokuShareGrid(s.boxMarks) }
+      ? saved ?? { seconds: s.seconds, mistakes: s.mistakes, helps: s.hintsUsed, grid: sudokuShareGrid(s.boxMarks), ...(date && { late: true }) }
       : undefined
   const celebratedFor = useRef<Puzzle | null>(null)
   useEffect(() => {
@@ -96,12 +99,12 @@ export default function Sudoku({ daily = false }: { daily?: boolean }) {
   // save progress on every move and every second of the timer; drop it once solved
   useEffect(() => {
     if (!daily) return
-    if (s.done) clearProgress('sudoku')
+    if (s.done) clearProgress(progressSlot)
     else {
       const { values, notes, seconds, mistakes, hintsUsed, boxMarks } = s
-      saveProgress<Progress>('sudoku', today, fingerprint(s), { values, notes, seconds, mistakes, hintsUsed, boxMarks })
+      saveProgress<Progress>(progressSlot, today, fingerprint(s), { values, notes, seconds, mistakes, hintsUsed, boxMarks })
     }
-  }, [daily, today, s])
+  }, [daily, today, s, progressSlot])
   const [selected, setSelected] = useState<number | null>(null)
   const [noteMode, setNoteMode] = useState(false)
   const [showMistakes, setShowMistakes] = useState(true)
@@ -220,7 +223,7 @@ export default function Sudoku({ daily = false }: { daily?: boolean }) {
 
   return (
     <div className="game sudoku">
-      {daily && <DailyBanner game="sudoku" slot="sudoku" dateKey={today} result={dailyResult} />}
+      {daily && <DailyBanner game="sudoku" slot="sudoku" dateKey={today} result={dailyResult} archive={Boolean(date)} />}
       <div className="toolbar">
         {daily ? (
           <span className="muted">{t(`sudoku.${DAILY_DIFFICULTY}`)}</span>
@@ -301,7 +304,7 @@ export default function Sudoku({ daily = false }: { daily?: boolean }) {
       )}
       {s.done && s.celebrate && (
         <SolvedCard
-          daily={dailyResult && { game: 'sudoku', slot: 'sudoku', dateKey: today, result: dailyResult }}
+          daily={dailyResult && { game: 'sudoku', slot: 'sudoku', dateKey: today, result: dailyResult, archive: Boolean(date) }}
           seconds={s.seconds}
           detail={`${t('sudoku.mistakes', { n: s.mistakes })} · ${t('daily.hints', { n: s.hintsUsed })}`}
           onNewPuzzle={daily ? undefined : () => start(difficulty)}

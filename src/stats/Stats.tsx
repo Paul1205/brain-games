@@ -54,7 +54,7 @@ export default function Stats() {
                   <Tile label={t('stats.bestTime')} value={time(summary.bestTime)} />
                   <Tile label={t('stats.avgTime')} value={time(summary.avgTime)} />
                 </dl>
-                <Calendar results={results} today={today} day={day} time={time} />
+                <Calendar game={id} results={results} today={today} day={day} time={time} />
                 <SolveTimes summary={summary} day={day} />
               </>
             )}
@@ -108,7 +108,8 @@ export default function Stats() {
   }
 }
 
-function Calendar({ results, today, day, time }: {
+function Calendar({ game, results, today, day, time }: {
+  game: DailyGame
   results: Parameters<typeof calendar>[0]
   today: string
   day: (key: string) => string
@@ -129,13 +130,26 @@ function Calendar({ results, today, day, time }: {
               {w}
             </span>
           ))}
-        {weeks.flat().map((d) => (
-          <span key={d.date} role="listitem" className={`cal-day ${d.state}`} title={label(d)} aria-label={label(d)} />
-        ))}
+        {weeks.flat().map((d) =>
+          d.state === 'none' || d.state === 'future' ? (
+            <span key={d.date} role="listitem" className={`cal-day ${d.state}`} title={label(d)} aria-label={label(d)} />
+          ) : (
+            // every day with a puzzle opens it: today's, or a past one from the archive
+            <span key={d.date} role="listitem">
+              <a
+                className={`cal-day ${d.state}`}
+                href={d.state === 'today' ? `#/daily/${game}` : `#/daily/${game}/${d.date}`}
+                title={label(d)}
+                aria-label={label(d)}
+              />
+            </span>
+          ),
+        )}
       </div>
       <div className="cal-legend" aria-hidden>
         <span><i className="cal-day unaided" /> {t('stats.state.unaided')}</span>
         <span><i className="cal-day helped" /> {t('stats.state.helped')}</span>
+        <span><i className="cal-day late" /> {t('stats.state.late')}</span>
         <span><i className="cal-day missed" /> {t('stats.state.missed')}</span>
       </div>
     </figure>

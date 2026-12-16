@@ -1,11 +1,12 @@
-import type { DailyGame } from './lib/daily'
+import { dateKey, isArchiveDate, type DailyGame } from './lib/daily'
 import { lazyGame, type LazyGame } from './lib/lazyGame'
 import type { GameId } from './lib/stats'
 
 interface GameDef {
   id: GameId
   emoji: string
-  component: LazyGame<{ daily?: boolean }>
+  /** `date`: a past daily from the archive (YYYY-MM-DD); without it, a daily is today's. */
+  component: LazyGame<{ daily?: boolean; date?: string }>
   /** Content depends on the language (word banks), so switching language starts a new game. */
   restartOnLanguageChange?: boolean
 }
@@ -31,11 +32,18 @@ export const DAILY_GAMES: DailyGame[] = ['mini', 'sudoku', 'crossword']
 /** The stats page (#/stats): downloaded on demand like a game. */
 export const StatsPage = lazyGame<object>(() => import('./stats/Stats'))
 
-/** "#/sudoku" → { id: 'sudoku' }, "#/daily/sudoku" → { id: 'sudoku', daily: true } */
-export const route = () => {
+/**
+ * "#/sudoku" → { id: 'sudoku' }, "#/daily/sudoku" → { id: 'sudoku', daily: true },
+ * "#/daily/sudoku/2026-12-12" → { id: 'sudoku', daily: true, date: '2026-12-12' } (the archive).
+ * An archive link to today is just today's daily; one to a day with no puzzle goes nowhere.
+ */
+export const route = (): { id: GameId | 'stats' | ''; daily: boolean; date?: string } => {
   const path = window.location.hash.replace(/^#\/?/, '')
-  const daily = path.startsWith('daily/')
-  return { id: (daily ? path.slice(6) : path) as GameId | 'stats' | '', daily }
+  if (!path.startsWith('daily/')) return { id: path as GameId | 'stats' | '', daily: false }
+  const [id, date, ...rest] = path.slice(6).split('/')
+  if (date === undefined || date === dateKey()) return { id: id as GameId, daily: true }
+  if (rest.length || !isArchiveDate(date)) return { id: '', daily: true }
+  return { id: id as GameId, daily: true, date }
 }
 
 /** The game the current URL points to, if any. */

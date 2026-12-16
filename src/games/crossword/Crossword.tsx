@@ -63,14 +63,26 @@ function validProgress(cw: CW, p: Progress | undefined): p is Progress {
   )
 }
 
-export default function Crossword({ daily = false, variant = 'classic' }: { daily?: boolean; variant?: CrosswordVariant }) {
+export default function Crossword({
+  daily = false,
+  date,
+  variant = 'classic',
+}: {
+  daily?: boolean
+  /** A past daily from the archive (YYYY-MM-DD). */
+  date?: string
+  variant?: CrosswordVariant
+}) {
   const { lang, t } = useI18n()
   const bank = CLUE_BANKS[lang]
   const mini = variant === 'mini'
   const game = mini ? 'mini' : 'crossword'
   // Daily crosswords differ by language (different word banks), so each language has its own series.
   const slot = `${game}-${lang}`
-  const [today] = useState(() => dateKey())
+  // the puzzle's day: today, or a past day opened from the archive
+  const [today] = useState(() => date ?? dateKey())
+  // an archive puzzle keeps its own in-progress save, so it never replaces today's
+  const progressSlot = date ? `${slot}:archive` : slot
   const [saved] = useState(() => (daily ? getDailyResult(slot, today) : undefined))
   // which pool puzzle the mini is showing (unused for classic)
   const [miniIndex, setMiniIndex] = useState(() => (daily ? dailyMiniIndex(lang, today) : randomMiniIndex(lang, today)))
@@ -83,7 +95,7 @@ export default function Crossword({ daily = false, variant = 'classic' }: { dail
   // today's unfinished daily, if one was saved on this device
   const [progress] = useState(() => {
     if (!daily || saved) return undefined
-    const p = loadProgress<Progress>(slot, today, fingerprint(cw))
+    const p = loadProgress<Progress>(progressSlot, today, fingerprint(cw))
     return validProgress(cw, p) ? p : undefined
   })
   const [entries, setEntries] = useState<string[][]>(
@@ -124,20 +136,20 @@ export default function Crossword({ daily = false, variant = 'classic' }: { dail
       recordedFor.current = cw
       if (saved) return // reopened an already-solved daily: nothing new to record
       recordResult(game, { won: revealed.size === 0, time: { variant: 'standard', seconds } })
-      if (daily) saveDailyResult(slot, today, { seconds, mistakes: 0, helps: revealed.size, grid: shareGrid(cw, revealed) })
+      if (daily) saveDailyResult(slot, today, { seconds, mistakes: 0, helps: revealed.size, grid: shareGrid(cw, revealed), ...(date && { late: true }) })
       launchConfetti()
     }
-  }, [done, cw, revealed, seconds, saved, daily, slot, today, game, shareGrid])
+  }, [done, cw, revealed, seconds, saved, daily, date, slot, today, game, shareGrid])
 
   // save progress on every letter and every second of the timer; drop it once solved
   useEffect(() => {
     if (!daily || saved) return
-    if (done) clearProgress(slot)
-    else saveProgress<Progress>(slot, today, fingerprint(cw), { entries, seconds, revealed: [...revealed], checked: [...checked] })
-  }, [daily, saved, done, slot, today, cw, entries, seconds, revealed, checked])
+    if (done) clearProgress(progressSlot)
+    else saveProgress<Progress>(progressSlot, today, fingerprint(cw), { entries, seconds, revealed: [...revealed], checked: [...checked] })
+  }, [daily, saved, done, progressSlot, today, cw, entries, seconds, revealed, checked])
 
   const dailyResult: DailyResult | undefined =
-    daily && done ? saved ?? { seconds, mistakes: 0, helps: revealed.size, grid: shareGrid(cw, revealed) } : undefined
+    daily && done ? saved ?? { seconds, mistakes: 0, helps: revealed.size, grid: shareGrid(cw, revealed), ...(date && { late: true }) } : undefined
   // pops up when the last letter goes in, not when reopening a daily solved earlier
   const showSolved = done && !saved && dismissedFor !== cw
 
@@ -356,7 +368,7 @@ export default function Crossword({ daily = false, variant = 'classic' }: { dail
 
   return (
     <div className={`game crossword ${mini ? 'mini' : 'classic'}`}>
-      {daily && <DailyBanner game={game} slot={slot} dateKey={today} result={dailyResult} />}
+      {daily && <DailyBanner game={game} slot={slot} dateKey={today} result={dailyResult} archive={Boolean(date)} />}
       <div className="toolbar">
         <div className="meta">
           <span>⏱ {formatTime(seconds)}</span>
@@ -472,7 +484,7 @@ export default function Crossword({ daily = false, variant = 'classic' }: { dail
       )}
       {showSolved && (
         <SolvedCard
-          daily={dailyResult && { game, slot, dateKey: today, result: dailyResult }}
+          daily={dailyResult && { game, slot, dateKey: today, result: dailyResult, archive: Boolean(date) }}
           seconds={seconds}
           detail={revealed.size ? t('daily.revealed', { n: revealed.size }) : undefined}
           onNewPuzzle={daily ? undefined : newPuzzle}

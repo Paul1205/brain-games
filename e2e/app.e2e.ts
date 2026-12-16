@@ -127,6 +127,9 @@ test.describe('on a phone', () => {
     await expect(keyboard).toBeVisible()
     // the cursor starts on 1-across (tapping that square again would switch to 1-down)
     for (const ch of 'HIS') await keyboard.getByRole('button', { name: ch, exact: true }).tap()
+    // saved by the time the letter shows: closing the tab straight after typing loses nothing
+    const saved = () => page.evaluate(() => localStorage.getItem('brain-games:daily-progress:mini-en') ?? '')
+    expect(await saved()).toContain('"H","I","S"')
     await expect(page.locator('.cw-cell.correct')).toHaveCount(3)
 
     await page.reload()

@@ -1,18 +1,36 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import App from './App'
+import { GAMES, routeGame } from './games'
 import ErrorBoundary from './lib/ErrorBoundary'
 import { I18nProvider } from './lib/i18n'
 import './index.css'
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <ErrorBoundary>
-      <I18nProvider>
-        <App />
-      </I18nProvider>
-    </ErrorBoundary>
-  </StrictMode>,
+const root = createRoot(document.getElementById('root')!)
+const render = () =>
+  root.render(
+    <StrictMode>
+      <ErrorBoundary>
+        <I18nProvider>
+          <App />
+        </I18nProvider>
+      </ErrorBoundary>
+    </StrictMode>,
+  )
+
+// A link straight to a game (e.g. a shared daily) renders once that game has arrived; its files were
+// requested together with this script (see vite-plugin-route-preload.ts). Rendering earlier would show
+// "Loading…" and React would then hold the game back for a further ~300 ms. Don't wait more than 1 s.
+const linked = routeGame()
+if (linked) {
+  const timeout = new Promise((done) => setTimeout(done, 1000))
+  Promise.race([linked.component.preload(), timeout]).then(render, render)
+} else render()
+
+// Then, once the browser is idle, fetch the other games too, so opening one later is instant.
+const idle = window.requestIdleCallback ?? ((cb: () => void) => setTimeout(cb, 1500))
+window.addEventListener('load', () =>
+  idle(() => GAMES.forEach((g) => void g.component.prefetch())),
 )
 
 // keep a copy of the app on the device so it opens and plays offline (built site only: in dev it would cache stale code)

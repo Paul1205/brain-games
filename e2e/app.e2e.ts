@@ -158,3 +158,35 @@ test('installable, and opens and plays offline after the first visit', async ({ 
   await expect(page.locator('.sudoku-board .cell')).toHaveCount(81)
   await context.setOffline(false)
 })
+
+test('games download separately: the home page fetches none up front, a link fetches only its game', async ({ page }) => {
+  // game files that started downloading before the page finished loading (later, idle-time
+  // downloads of the other games are fine: they make opening them instant)
+  const early = () =>
+    page.evaluate(() => {
+      const loaded = (performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming).loadEventStart
+      return performance
+        .getEntriesByType('resource')
+        .filter((e) => e.startTime < loaded)
+        .map((e) => /\/(Sudoku|Crossword|Trivia|FactOrFiction|Scramble|Mini)-[^/]*\.js$/.exec(e.name)?.[1])
+        .filter(Boolean)
+    })
+
+  await page.goto('./')
+  await expect(page.locator('.game-card')).toHaveCount(6)
+  expect(await early()).toEqual([])
+
+  await page.goto('./#/daily/sudoku')
+  await page.reload()
+  await expect(page.locator('.sudoku-board .cell')).toHaveCount(81)
+  expect(await early()).toEqual(['Sudoku'])
+})
+
+test('after a deploy removes the old game files, opening a game reloads into the new version', async ({ page }) => {
+  // the first request for the game's file fails, as it would once a newer deploy has replaced it
+  let failed = 0
+  await page.route(/\/assets\/Trivia-.*\.js$/, (route) => (failed++ ? route.continue() : route.fulfill({ status: 404 })))
+  await page.goto('./#/trivia')
+  await expect(page.locator('.game.trivia')).toBeVisible()
+  expect(failed).toBeGreaterThanOrEqual(2) // failed once, reloaded, then loaded
+})

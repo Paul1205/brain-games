@@ -40,7 +40,7 @@ npm run test:e2e # builds, serves and plays the site in Chromium (Playwright)
 
 The browser tests (`e2e/`) solve the daily mini and Sudoku, check the share text, use the on-screen keyboard in phone emulation, feed the site damaged saved data and reload it offline. They need Chromium once: `npx playwright install chromium` (or point `PW_CHROMIUM` at an installed Chromium). CI runs them on every pull request.
 
-`npm run size` (`tools/check-size.mjs`) gzips what the home page downloads — `index.html`, the app script and the stylesheet — and fails if it is over **90 KB** (the app script alone 85 KB, the stylesheet 6 KB, any game or page fetched on demand 50 KB). Today the home page is about 82 KB, of which ~60 KB is React. CI runs it after every build, so a heavy dependency or a word bank accidentally pulled into the main script fails the pull request instead of slowing every visit. To raise a limit, change it in that file on purpose.
+`npm run size` (`tools/check-size.mjs`) gzips what the home page downloads — `index.html`, the app script and the stylesheet — and fails if it is over **35 KB** (the app script alone 28 KB, the stylesheet 6 KB, any game or page fetched on demand 50 KB). Today the home page is about 24 KB. CI runs it after every build, so a heavy dependency or a word bank accidentally pulled into the main script fails the pull request instead of slowing every visit. To raise a limit, change it in that file on purpose.
 
 ## Keyboard
 
@@ -66,3 +66,8 @@ The browser tests (`e2e/`) solve the daily mini and Sudoku, check the share text
 ## Deploy
 
 The build is a static site (`base: './'`), so it can be hosted anywhere. GitHub Pages: make the repo public, set Settings → Pages → Source to **GitHub Actions**, and every push to `main` deploys to https://paul1205.github.io/brain-games/.
+
+## Preact instead of React
+
+The code is written against React's API (`import … from 'react'`), but the build runs it on **Preact** through `preact/compat` (`@preact/preset-vite` in `vite.config.ts` swaps the imports). That cuts the home page from about 82 KB to 24 KB gzip, and loads it in about 0.5 s instead of 0.8 s on a slow mobile connection. React types (`@types/react`) are still used for type-checking. One behaviour differs and matters here: Preact runs `useEffect` up to a frame later than React does after a click, so an event listener that re-subscribes in an effect can briefly see old state. Keep such listeners subscribed once and read the latest handler from a ref (see the keyboard handling in `Sudoku.tsx`).
+

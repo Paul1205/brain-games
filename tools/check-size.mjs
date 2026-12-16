@@ -11,8 +11,8 @@ import { gzipSync } from 'node:zlib'
 const KB = 1024
 /** Limits in gzipped KB. Raise one only on purpose, in the same change that needs it. */
 const BUDGET = {
-  homePage: 90, // index.html + app script + stylesheet
-  appScript: 85,
+  homePage: 35, // index.html + app script + stylesheet
+  appScript: 28,
   stylesheet: 6,
   onDemand: 50, // any single chunk loaded later (the crossword and its word banks is the largest)
 }

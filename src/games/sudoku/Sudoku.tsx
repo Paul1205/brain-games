@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useI18n } from '../../lib/context'
 import DailyBanner from '../../lib/DailyBanner'
 import SolvedCard from '../../lib/SolvedCard'
@@ -187,9 +187,18 @@ export default function Sudoku({ daily = false }: { daily?: boolean }) {
     })
   }
 
+  // The keyboard listener is attached once and always calls the latest `input`, updated as soon as a
+  // render commits: re-subscribing in an effect could leave a key pressed right after a click
+  // talking to the previous selection (effects can run a frame later than the click's render).
+  const latestInput = useRef(input)
+  useLayoutEffect(() => {
+    latestInput.current = input
+  }, [input])
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return
+      const input = latestInput.current
       if (/^[1-9]$/.test(e.key)) input(Number(e.key))
       else if (e.key === 'Backspace' || e.key === 'Delete' || e.key === '0') input(0)
       else if (e.key === 'n' || e.key === 'N') setNoteMode((m) => !m)
@@ -208,7 +217,7 @@ export default function Sudoku({ daily = false }: { daily?: boolean }) {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [input])
+  }, [])
 
   const selValue = selected !== null ? s.values[selected] : 0
   const digitCounts = useMemo(() => {

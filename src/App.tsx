@@ -1,5 +1,5 @@
 import { Suspense, useEffect, useState } from 'react'
-import { DAILY_GAMES, GAMES, route } from './games'
+import { DAILY_GAMES, GAMES, route, StatsPage } from './games'
 import { currentStreak, dateKey, getDailyResult, puzzleNumber, type DailyGame } from './lib/daily'
 import HowToPlay from './lib/HowToPlay'
 import { useI18n } from './lib/context'
@@ -18,15 +18,39 @@ export default function App() {
   }, [])
 
   const game = GAMES.find((g) => g.id === current.id && (!current.daily || dailyOk))
+  const stats = current.id === 'stats' && !current.daily
   const title = game
     ? dailyOk
       ? t('daily.title', { game: t(`daily.${current.id as DailyGame}`), n: puzzleNumber(dateKey()) })
       : t(`game.${game.id}`)
-    : null
+    : stats
+      ? t('stats.title')
+      : null
 
   useEffect(() => {
     document.title = title ? `${title} · Brain Games` : 'Brain Games'
   }, [title])
+
+  if (stats) {
+    return (
+      <div className="app">
+        <header className="topbar">
+          <a href="#/" className="back">
+            {t('allGames')}
+          </a>
+          <h1>
+            <span aria-hidden>📊</span> {title}
+          </h1>
+          <LanguageSelector />
+        </header>
+        <main>
+          <Suspense fallback={<p className="muted loading">{t('loading')}</p>}>
+            <StatsPage />
+          </Suspense>
+        </main>
+      </div>
+    )
+  }
 
   if (game) {
     const Game = game.component
@@ -57,6 +81,9 @@ export default function App() {
   return (
     <div className="app">
       <div className="hub-lang">
+        <a href="#/stats" className="stats-link">
+          {t('stats.link')}
+        </a>
         <LanguageSelector />
       </div>
       <header className="hero">

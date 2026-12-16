@@ -1,0 +1,178 @@
+import { DAILY_GAMES, GAMES } from '../games'
+import { useI18n } from '../lib/context'
+import { dateKey, getDailyResults, type DailyGame } from '../lib/daily'
+import { calendar, summarize, type SeriesSummary } from '../lib/history'
+import { formatTime, getStats, type GameStats } from '../lib/stats'
+
+const WEEKS = 6
+const RECENT = 14
+const TIMED = new Set(['sudoku', 'crossword', 'mini'])
+const SUDOKU_LEVELS = ['easy', 'medium', 'hard', 'expert'] as const
+
+/** Everything here is read from this browser's saved data: there is no server. */
+export default function Stats() {
+  const { lang, t } = useI18n()
+  const today = dateKey()
+  const fmt = new Intl.DateTimeFormat(lang === 'ro' ? 'ro-RO' : 'en-GB', { day: 'numeric', month: 'short' })
+  const day = (key: string) => {
+    const [y, m, d] = key.split('-').map(Number)
+    return fmt.format(new Date(y, m - 1, d))
+  }
+  const time = (s: number | undefined) => (s === undefined ? t('stats.noTime') : formatTime(s))
+
+  const series = DAILY_GAMES.map((id) => {
+    // word games have a separate series per language, as on the home page
+    const results = getDailyResults(id === 'sudoku' ? id : `${id}-${lang}`)
+    return { id, results, summary: summarize(results, today) }
+  })
+  const games = GAMES.map((g) => ({ ...g, stats: getStats(g.id) }))
+  const nothingYet = games.every((g) => g.stats.played === 0) && series.every((s) => s.summary.solved === 0)
+
+  return (
+    <div className="stats-page">
+      <p className="muted">{t('stats.sub')}</p>
+      {nothingYet && <p className="banner stats-empty">{t('stats.none')}</p>}
+
+      <h2>{t('stats.daily')}</h2>
+      <div className="stats-series">
+        {series.map(({ id, results, summary }) => (
+          <section key={id} className="stats-card" aria-labelledby={`stats-${id}`}>
+            <h3 id={`stats-${id}`}>
+              <span aria-hidden>{GAMES.find((g) => g.id === id)!.emoji}</span> {t(`daily.${id as DailyGame}`)}
+            </h3>
+            {summary.solved === 0 ? (
+              <p className="muted">
+                {t('stats.noSolves')} <a href={`#/daily/${id}`}>{t('stats.playToday')}</a>
+              </p>
+            ) : (
+              <>
+                <dl className="stat-tiles">
+                  <Tile label={t('stats.solved')} value={summary.solved} />
+                  <Tile label={t('stats.current')} value={t('stats.days', { n: summary.current })} />
+                  <Tile label={t('stats.bestStreak')} value={t('stats.days', { n: summary.best })} />
+                  <Tile label={t('stats.unaided')} value={summary.unaided} />
+                  <Tile label={t('stats.bestTime')} value={time(summary.bestTime)} />
+                  <Tile label={t('stats.avgTime')} value={time(summary.avgTime)} />
+                </dl>
+                <Calendar results={results} today={today} day={day} time={time} />
+                <SolveTimes summary={summary} day={day} />
+              </>
+            )}
+          </section>
+        ))}
+      </div>
+
+      <h2>{t('stats.games')}</h2>
+      <div className="stats-table-wrap">
+        <table className="stats-table">
+          <thead>
+            <tr>
+              <th scope="col">{t('stats.game')}</th>
+              <th scope="col">{t('stats.played')}</th>
+              <th scope="col">{t('stats.won')}</th>
+              <th scope="col">{t('stats.best')}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {games.map((g) => (
+              <tr key={g.id}>
+                <th scope="row">
+                  <a href={`#/${g.id}`}>
+                    <span aria-hidden>{g.emoji}</span> {t(`game.${g.id}`)}
+                  </a>
+                </th>
+                <td>{g.stats.played}</td>
+                <td>
+                  {g.stats.won}
+                  {g.stats.played > 0 && <span className="muted"> · {Math.round((g.stats.won / g.stats.played) * 100)}%</span>}
+                </td>
+                <td className="stats-best">{best(g.id, g.stats)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  )
+
+  function best(id: string, s: GameStats) {
+    if (!TIMED.has(id)) return s.bestScore === undefined ? t('stats.noTime') : String(s.bestScore)
+    if (id !== 'sudoku') return time(s.bestTimes?.standard)
+    const levels = SUDOKU_LEVELS.filter((l) => s.bestTimes?.[l] !== undefined)
+    if (!levels.length) return t('stats.noTime')
+    return levels.map((l) => (
+      <span key={l} className="best-line">
+        {t(`sudoku.${l}`)} {formatTime(s.bestTimes![l])}
+      </span>
+    ))
+  }
+}
+
+function Calendar({ results, today, day, time }: {
+  results: Parameters<typeof calendar>[0]
+  today: string
+  day: (key: string) => string
+  time: (s: number | undefined) => string
+}) {
+  const { t } = useI18n()
+  const weeks = calendar(results, WEEKS, today)
+  const label = (d: (typeof weeks)[number][number]) =>
+    `${day(d.date)}: ${t(`stats.state.${d.state}`)}${d.seconds !== undefined ? ` (${time(d.seconds)})` : ''}`
+  return (
+    <figure className="stats-calendar">
+      <figcaption className="muted">{t('stats.calendar', { n: WEEKS })}</figcaption>
+      <div className="cal-grid" role="list">
+        {t('stats.weekdays')
+          .split(' ')
+          .map((w, i) => (
+            <span key={`w${i}`} className="cal-head" aria-hidden>
+              {w}
+            </span>
+          ))}
+        {weeks.flat().map((d) => (
+          <span key={d.date} role="listitem" className={`cal-day ${d.state}`} title={label(d)} aria-label={label(d)} />
+        ))}
+      </div>
+      <div className="cal-legend" aria-hidden>
+        <span><i className="cal-day unaided" /> {t('stats.state.unaided')}</span>
+        <span><i className="cal-day helped" /> {t('stats.state.helped')}</span>
+        <span><i className="cal-day missed" /> {t('stats.state.missed')}</span>
+      </div>
+    </figure>
+  )
+}
+
+function SolveTimes({ summary, day }: { summary: SeriesSummary; day: (key: string) => string }) {
+  const { t } = useI18n()
+  const recent = summary.solves.slice(-RECENT)
+  const max = Math.max(...recent.map((s) => s.seconds), 1)
+  return (
+    <figure className="stats-times">
+      <figcaption className="muted">
+        {t('stats.recent')} <span className="times-max">max {formatTime(max)}</span>
+      </figcaption>
+      <ol className="time-bars">
+        {recent.map((s) => {
+          const label = `${day(s.date)}: ${formatTime(s.seconds)}, ${t(`stats.state.${s.unaided ? 'unaided' : 'helped'}`)}`
+          return (
+            <li key={s.date} title={label} aria-label={label}>
+              <span className={`bar ${s.unaided ? 'unaided' : 'helped'}`} style={{ height: `${Math.max(4, (s.seconds / max) * 100)}%` }} />
+              <span className="bar-day" aria-hidden>
+                {Number(s.date.slice(8))}
+              </span>
+            </li>
+          )
+        })}
+      </ol>
+    </figure>
+  )
+}
+
+function Tile({ label, value }: { label: string; value: string | number }) {
+  return (
+    <div className="stat-tile">
+      <dt>{label}</dt>
+      <dd>{value}</dd>
+    </div>
+  )
+}

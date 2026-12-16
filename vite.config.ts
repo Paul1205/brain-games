@@ -8,7 +8,7 @@ export default defineConfig({
   base: './',
   plugins: [
     react(),
-    // keep in step with the lazy imports in src/App.tsx
+    // keep in step with the lazy imports in src/games.ts
     routePreload({
       sudoku: 'src/games/sudoku/Sudoku.tsx',
       mini: 'src/games/mini/Mini.tsx',
@@ -16,6 +16,7 @@ export default defineConfig({
       trivia: 'src/games/trivia/Trivia.tsx',
       facts: 'src/games/facts/FactOrFiction.tsx',
       scramble: 'src/games/scramble/Scramble.tsx',
+      stats: 'src/stats/Stats.tsx',
     }),
     serviceWorker(),
   ],

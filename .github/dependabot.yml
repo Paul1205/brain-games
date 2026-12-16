@@ -1,0 +1,26 @@
+# Weekly update PRs for npm packages and GitHub Actions; CI (unit + browser tests) checks each one.
+# cooldown matches min-release-age=7 in .npmrc: a release must be a week old before it is proposed,
+# which is usually enough for a hijacked or broken release to be caught and pulled.
+# No catch-all groups: those have been reported to bypass the cooldown.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: deps
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: ci

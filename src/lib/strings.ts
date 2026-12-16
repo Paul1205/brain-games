@@ -8,6 +8,7 @@ export const LANGS: { id: Lang; label: string; short: string }[] = [
 const en = {
   tagline: 'Puzzles, trivia and word games. No account, no ads — progress is saved in your browser.',
   allGames: '← All games',
+  loading: 'Loading…',
   language: 'Language',
   howToPlay: 'How to play',
   playAgain: 'Play again',
@@ -138,6 +139,7 @@ export type StringKey = keyof typeof en
 const ro: Record<StringKey, string> = {
   tagline: 'Puzzle-uri, întrebări de cultură generală și jocuri de cuvinte. Fără cont, fără reclame — progresul se salvează în browser.',
   allGames: '← Toate jocurile',
+  loading: 'Se încarcă…',
   language: 'Limba',
   howToPlay: 'Cum se joacă',
   playAgain: 'Joacă din nou',

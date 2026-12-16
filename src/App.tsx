@@ -1,41 +1,10 @@
-import { useEffect, useState, type ComponentType } from 'react'
-import Crossword from './games/crossword/Crossword'
-import Mini from './games/mini/Mini'
-import FactOrFiction from './games/facts/FactOrFiction'
-import Scramble from './games/scramble/Scramble'
-import Sudoku from './games/sudoku/Sudoku'
-import Trivia from './games/trivia/Trivia'
+import { Suspense, useEffect, useState } from 'react'
+import { DAILY_GAMES, GAMES, route } from './games'
 import { currentStreak, dateKey, getDailyResult, puzzleNumber, type DailyGame } from './lib/daily'
 import HowToPlay from './lib/HowToPlay'
 import { useI18n } from './lib/context'
 import { LanguageSelector } from './lib/i18n'
-import { formatTime, getStats, type GameId } from './lib/stats'
-
-interface GameDef {
-  id: GameId
-  emoji: string
-  component: ComponentType<{ daily?: boolean }>
-  /** Content depends on the language (word banks), so switching language starts a new game. */
-  restartOnLanguageChange?: boolean
-}
-
-const GAMES: GameDef[] = [
-  { id: 'sudoku', emoji: '🔢', component: Sudoku },
-  { id: 'mini', emoji: '🧩', component: Mini, restartOnLanguageChange: true },
-  { id: 'crossword', emoji: '✏️', component: Crossword, restartOnLanguageChange: true },
-  { id: 'trivia', emoji: '🧠', component: Trivia },
-  { id: 'facts', emoji: '★', component: FactOrFiction },
-  { id: 'scramble', emoji: '🔤', component: Scramble, restartOnLanguageChange: true },
-]
-
-const DAILY_GAMES: DailyGame[] = ['mini', 'sudoku', 'crossword']
-
-/** "#/sudoku" → { id: 'sudoku' }, "#/daily/sudoku" → { id: 'sudoku', daily: true } */
-const route = () => {
-  const path = window.location.hash.replace(/^#\/?/, '')
-  const daily = path.startsWith('daily/')
-  return { id: (daily ? path.slice(6) : path) as GameId | '', daily }
-}
+import { formatTime, getStats } from './lib/stats'
 
 export default function App() {
   const { lang, t } = useI18n()
@@ -74,10 +43,12 @@ export default function App() {
         </header>
         <HowToPlay key={`${game.id}-${dailyOk}`} game={game.id} collapsed={dailyOk} />
         <main>
-          <Game
-            key={`${current.daily ? 'daily-' : ''}${game.id}${game.restartOnLanguageChange ? `-${lang}` : ''}`}
-            daily={dailyOk}
-          />
+          <Suspense fallback={<p className="muted loading">{t('loading')}</p>}>
+            <Game
+              key={`${current.daily ? 'daily-' : ''}${game.id}${game.restartOnLanguageChange ? `-${lang}` : ''}`}
+              daily={dailyOk}
+            />
+          </Suspense>
         </main>
       </div>
     )

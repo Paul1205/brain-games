@@ -124,6 +124,57 @@ test.describe('on a phone', () => {
   })
 })
 
+test('stats page: streak calendar, solve times and personal bests from saved data', async ({ page }) => {
+  await page.addInitScript(() => {
+    if (sessionStorage.getItem('seeded')) return
+    sessionStorage.setItem('seeded', '1')
+    const solve = (seconds: number, helps = 0) => ({ seconds, mistakes: 0, helps })
+    localStorage.setItem(
+      'brain-games:daily:mini-en',
+      JSON.stringify({ '2026-12-11': solve(95), '2026-12-12': solve(140, 2), '2026-12-13': solve(61), '2026-12-14': solve(80) }),
+    )
+    localStorage.setItem('brain-games:daily:sudoku', JSON.stringify({ '2026-12-12': solve(400) }))
+    localStorage.setItem(
+      'brain-games:stats:v1',
+      JSON.stringify({
+        sudoku: { played: 3, won: 3, bestTimes: { medium: 300, easy: 200 } },
+        trivia: { played: 2, won: 1, bestScore: 1234 },
+      }),
+    )
+  })
+  await page.clock.setFixedTime(new Date('2026-12-14T12:00:00'))
+  await page.goto('./')
+  await page.getByRole('link', { name: '📊 Your stats' }).click()
+  await expect(page.getByRole('heading', { name: 'Your stats', level: 1 })).toBeVisible()
+
+  const mini = page.getByRole('region', { name: 'Daily Mini' })
+  const tile = (card: typeof mini, label: string) => card.locator('.stat-tile').filter({ has: page.getByText(label, { exact: true }) }).locator('dd')
+  await expect(tile(mini, 'Current streak')).toHaveText('4 days')
+  await expect(tile(mini, 'Best streak')).toHaveText('4 days')
+  await expect(tile(mini, 'Unaided')).toHaveText('3')
+  await expect(tile(mini, 'Best time')).toHaveText('1:01')
+  await expect(tile(mini, 'Average time')).toHaveText('1:34')
+  await expect(mini.locator('.cal-grid .cal-day.unaided')).toHaveCount(3)
+  await expect(mini.getByRole('listitem', { name: '12 Dec: solved with help (2:20)' })).toBeVisible()
+  await expect(mini.locator('.time-bars li')).toHaveCount(4)
+
+  const sudoku = page.getByRole('region', { name: 'Daily Sudoku' })
+  await expect(tile(sudoku, 'Current streak')).toHaveText('0 days')
+  await expect(tile(sudoku, 'Best streak')).toHaveText('1 day')
+  await expect(sudoku.locator('.cal-grid .cal-day.missed')).toHaveCount(2) // 11 and 13 Dec; today is still open
+
+  const row = (name: string) => page.locator('.stats-table tbody tr').filter({ hasText: name })
+  await expect(row('Sudoku').locator('td')).toHaveText(['3', '3 · 100%', /^Easy 3:20\s*Medium 5:00$/])
+  await expect(row('Trivia').locator('td')).toHaveText(['2', '1 · 50%', '1234'])
+  await expect(row('Word Scramble').locator('td')).toHaveText(['0', '0', '—'])
+
+  await page.getByRole('group', { name: 'Language' }).getByRole('button', { name: 'RO' }).click()
+  await expect(page.getByRole('heading', { name: 'Statisticile tale', level: 1 })).toBeVisible()
+  // the word games keep a separate daily series per language
+  await expect(page.getByRole('region', { name: 'Rebusul mini al zilei' })).toContainText('Nicio rezolvare încă.')
+  await expect(tile(page.getByRole('region', { name: 'Sudoku-ul zilei' }), 'Rezolvate')).toHaveText('1')
+})
+
 test('damaged saved data does not take the site down', async ({ page }) => {
   await page.addInitScript(() => {
     if (sessionStorage.getItem('seeded')) return
@@ -139,6 +190,9 @@ test('damaged saved data does not take the site down', async ({ page }) => {
   await page.goto('./#/daily/mini')
   await expect(cells(page)).toHaveCount(25)
   await expect(page.locator('.daily-banner.solved')).toHaveCount(0)
+  await page.goto('./#/stats')
+  await expect(page.locator('.stats-table tbody tr')).toHaveCount(6)
+  await expect(page.getByText('Nothing played yet')).toBeVisible()
 })
 
 test('installable, and opens and plays offline after the first visit', async ({ page, context }) => {
@@ -168,7 +222,7 @@ test('games download separately: the home page fetches none up front, a link fet
       return performance
         .getEntriesByType('resource')
         .filter((e) => e.startTime < loaded)
-        .map((e) => /\/(Sudoku|Crossword|Trivia|FactOrFiction|Scramble|Mini)-[^/]*\.js$/.exec(e.name)?.[1])
+        .map((e) => /\/(Sudoku|Crossword|Trivia|FactOrFiction|Scramble|Mini|Stats)-[^/]*\.js$/.exec(e.name)?.[1])
         .filter(Boolean)
     })
 

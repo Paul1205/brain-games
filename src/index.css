@@ -12,6 +12,7 @@
   --good-soft: #dcf5e6;
   --bad: #d64545;
   --bad-soft: #fbe3e3;
+  --warn: #b98000;
   --warn-soft: #fff3c4;
   --radius: 12px;
   --cw-cell: clamp(24px, 6.4vw, 40px);
@@ -39,6 +40,7 @@
     --good-soft: #17352a;
     --bad: #f07272;
     --bad-soft: #3d1f22;
+    --warn: #e3b341;
     --warn-soft: #3b3520;
     --cw-block: #050507;
     --cw-square: #3a3a50;
@@ -247,7 +249,7 @@ kbd { font-size: 0.75em; opacity: 0.7; border: 1px solid currentColor; border-ra
 
 /* language selector */
 .topbar .lang-select { margin-left: auto; }
-.hub-lang { display: flex; justify-content: flex-end; }
+.hub-lang { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
 .lang-select button { padding: 0.3rem 0.7rem; font-size: 0.85rem; font-weight: 600; }
 
 /* how to play */
@@ -317,3 +319,60 @@ button.primary { background: var(--accent); color: var(--accent-text); border-co
 }
 @keyframes solved-in { from { opacity: 0; transform: translate(-50%, 30px) scale(0.95); } }
 @media (prefers-reduced-motion: reduce) { .solved-card { animation: none; } }
+
+/* stats page */
+.stats-link { color: var(--accent); text-decoration: none; font-weight: 600; }
+.stats-link:hover { text-decoration: underline; }
+.stats-page h2 { font-size: 1.2rem; margin: 1.75rem 0 0.75rem; }
+.stats-empty { background: var(--accent-soft); }
+.stats-series { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 1rem; }
+.stats-card {
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+  padding: 1rem 1.1rem; display: flex; flex-direction: column; gap: 0.9rem; min-width: 0;
+}
+.stats-card h3 { margin: 0; font-size: 1.1rem; }
+.stat-tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.5rem; margin: 0; }
+.stat-tile { background: var(--surface-2); border-radius: 8px; padding: 0.45rem 0.55rem; min-width: 0; }
+.stat-tile dt { font-size: 0.72rem; color: var(--muted); line-height: 1.2; }
+.stat-tile dd { margin: 0.15rem 0 0; font-size: 1.05rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.stats-card figure { margin: 0; }
+.stats-card figcaption { font-size: 0.8rem; margin-bottom: 0.4rem; display: flex; justify-content: space-between; }
+
+.cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 26px)); gap: 3px; }
+.cal-head { font-size: 0.68rem; color: var(--muted); text-align: center; }
+.cal-day { display: block; aspect-ratio: 1; border-radius: 4px; background: var(--surface-2); }
+.cal-day.unaided { background: var(--good); }
+.cal-day.helped { background: var(--warn); }
+.cal-day.missed { background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--border); }
+.cal-day.today { background: var(--surface); box-shadow: inset 0 0 0 2px var(--accent); }
+.cal-day.future, .cal-day.none { background: transparent; box-shadow: inset 0 0 0 1px var(--surface-2); }
+.cal-legend { display: flex; flex-wrap: wrap; gap: 0.35rem 0.9rem; margin-top: 0.5rem; font-size: 0.72rem; color: var(--muted); }
+.cal-legend span { display: inline-flex; align-items: center; gap: 0.3rem; }
+.cal-legend .cal-day { width: 0.75rem; height: 0.75rem; }
+
+.times-max { font-variant-numeric: tabular-nums; }
+.time-bars {
+  list-style: none; margin: 0; padding: 0; height: 84px;
+  display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 2px;
+  border-bottom: 1px solid var(--border);
+}
+.time-bars li { position: relative; display: flex; align-items: flex-end; justify-content: center; }
+.time-bars .bar { width: min(100%, 14px); border-radius: 4px 4px 0 0; }
+.time-bars .bar.unaided { background: var(--good); }
+.time-bars .bar.helped { background: var(--warn); }
+.time-bars .bar-day { position: absolute; top: 100%; padding-top: 2px; font-size: 0.62rem; color: var(--muted); }
+.stats-times { padding-bottom: 1rem; }
+
+.stats-table-wrap { overflow-x: auto; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
+.stats-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.stats-table th, .stats-table td { padding: 0.55rem clamp(0.4rem, 2vw, 0.75rem); text-align: right; border-bottom: 1px solid var(--border); white-space: nowrap; }
+.stats-table th:first-child { text-align: left; }
+.stats-table tbody tr:last-child > * { border-bottom: 0; }
+.stats-table thead th { font-size: 0.78rem; color: var(--muted); font-weight: 600; }
+.stats-table a { color: inherit; text-decoration: none; font-weight: 600; }
+.stats-table a:hover { color: var(--accent); }
+.stats-best .best-line { display: block; }
+/* on a phone the names and headings wrap, so the numbers and best times fit without scrolling */
+.stats-table thead th, .stats-table th[scope='row'] { white-space: normal; }
+.stats-card > p a { color: var(--accent); font-weight: 600; text-decoration: none; }
+@media (max-width: 480px) { .stats-table { font-size: 0.9rem; } }

@@ -23,6 +23,8 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: npm run build
+      # fails if the home page's download grows past its budget (tools/check-size.mjs)
+      - run: npm run size
 
   # Plays the built site in a real browser: daily puzzles, sharing, phone keyboard, offline mode.
   e2e:

@@ -21,6 +21,10 @@ Every day at local midnight there is a new **Daily Mini**, **Daily Sudoku** (med
 | **Fact or Fiction** | Is the statement true or a myth? 76 cards, each with an explanation of the real answer. |
 | **Word Scramble** | Unscramble words; clues and revealed letters cost points. |
 
+## Your stats
+
+`#/stats` (the 📊 link on the home page) shows, for each daily series, how many you've solved (and how many without help), your current and best streak, best and average time, a calendar of the last six weeks (🟩 solved unaided, 🟨 solved with help, missed days outlined) and a bar chart of your last 14 solve times. Below that, every game's played/won counts, win rate and personal best: top score for Trivia, Fact or Fiction and Word Scramble, fastest clean solve for the crosswords, and fastest time per difficulty for Sudoku. It is all read from this browser's saved data (`src/lib/history.ts` does the arithmetic), so it's per device and nothing leaves it. The word games' daily series are per language, as on the home page.
+
 ## Run it
 
 Needs **npm 11.10 or newer**, which comes with Node 24 or 26 (Node 22 ships npm 10; upgrade with `npm install -g npm@11`). `.npmrc` sets `min-release-age=7`, so npm never installs a package version published less than 7 days ago: a hijacked release is usually caught and pulled within that time. Older npm would silently ignore that setting, so `engine-strict` makes it refuse to run instead. Dependabot (`.github/dependabot.yml`) proposes updates weekly with the same 7-day wait (`cooldown`), and CI runs the unit and browser tests on each one.
@@ -30,10 +34,13 @@ npm install
 npm run dev      # http://localhost:5173
 npm test         # engine + content tests (vitest)
 npm run build    # static site in dist/
+npm run size     # after a build: fails if the home page's download is over budget
 npm run test:e2e # builds, serves and plays the site in Chromium (Playwright)
 ```
 
 The browser tests (`e2e/`) solve the daily mini and Sudoku, check the share text, use the on-screen keyboard in phone emulation, feed the site damaged saved data and reload it offline. They need Chromium once: `npx playwright install chromium` (or point `PW_CHROMIUM` at an installed Chromium). CI runs them on every pull request.
+
+`npm run size` (`tools/check-size.mjs`) gzips what the home page downloads — `index.html`, the app script and the stylesheet — and fails if it is over **90 KB** (the app script alone 85 KB, the stylesheet 6 KB, any game or page fetched on demand 50 KB). Today the home page is about 82 KB, of which ~60 KB is React. CI runs it after every build, so a heavy dependency or a word bank accidentally pulled into the main script fails the pull request instead of slowing every visit. To raise a limit, change it in that file on purpose.
 
 ## Keyboard
 
@@ -47,14 +54,14 @@ The browser tests (`e2e/`) solve the daily mini and Sudoku, check the share text
 - `tools/mini/fill.py` — offline generator for the mini pool: symmetric black-square layouts where every square is checked both ways, filled by backtracking over common words that pass a dictionary check (Hunspell for Romanian), minus a reviewed blacklist and limited to a reviewed word list. To extend the pool, pass the current pool as EXISTING with a larger N (earlier puzzles are kept in place), review every word the new grids introduce (add rejects to the blacklist and rerun until none are left), append the new grids as a new batch and add its start to `MINI_BATCHES`. The output is frozen in `src/games/mini/puzzles.ts`, and clues are hand-written in `src/games/mini/clues.<lang>.ts`; tests check every grid is dense and valid, every word has exactly one clue, and no clue contains its answer.
 - `vite-plugin-sw.ts` — generates `sw.js` at build time with the list of every built file and a hash of their contents as the cache name. Pages load from the network when online (falling back to the stored copy offline or after 4 s); the hashed JS/CSS and icons are served from the cache. Only registered in production builds.
 - Content banks: `trivia/questions.ts`, `facts/facts.ts`, `crossword/clues.ts`. Each trivia question and fact card holds both languages side by side; the crossword has one word bank per language. Tests check for duplicates, malformed answers, and that both translations of a trivia question keep the same answers in the same order.
-- Loading: each game is a separate download (`src/games.ts`), so the home page only loads the shared code. A link straight to a game starts that game's download together with the main script (`vite-plugin-route-preload.ts`), and once the home page is idle the other games download in the background so opening one is instant. If a new deploy has removed a game's old file, opening it reloads the page once into the new version.
+- Loading: each game, and the stats page, is a separate download (`src/games.ts`), so the home page only loads the shared code. A link straight to a game starts that game's download together with the main script (`vite-plugin-route-preload.ts`), and once the home page is idle the other games download in the background so opening one is instant. If a new deploy has removed a game's old file, opening it reloads the page once into the new version.
 - Translations: UI text lives in `src/lib/strings.ts`, how-to-play guides in `src/lib/howto.ts`. To add a language, add it to `Lang`/`LANGS`, then fill in every `ro`-style entry — TypeScript and the tests will flag anything missing.
 
 ## Adding a game
 
 1. Create `src/games/<name>/<Name>.tsx` exporting a default component (use `useI18n()` from `src/lib/context.ts` for text).
 2. Add its id to `GameId` in `src/lib/stats.ts`, its title/blurb to `src/lib/strings.ts` and a guide to `src/lib/howto.ts`.
-3. Register it in the `GAMES` array in `src/App.tsx`.
+3. Register it in the `GAMES` array in `src/games.ts` and in `routePreload` in `vite.config.ts`.
 
 ## Deploy
 

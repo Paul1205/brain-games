@@ -7,6 +7,7 @@
   --border: #d7d7e3;
   --accent: #5b5bd6;
   --accent-soft: #e4e4fb;
+  --accent-strong: #4646b8; /* accent text on tinted backgrounds, 4.5:1 or better */
   --accent-text: #ffffff;
   --good: #1f9d55;
   --good-soft: #dcf5e6;
@@ -36,6 +37,7 @@
     --border: #36364a;
     --accent: #9090f2;
     --accent-soft: #2c2c4d;
+    --accent-strong: var(--accent);
     --accent-text: #13131a;
     --good: #4cc983;
     --good-soft: #17352a;
@@ -292,7 +294,7 @@ kbd { font-size: 0.75em; opacity: 0.7; border: 1px solid currentColor; border-ra
 .daily-head .muted { text-transform: capitalize; }
 .daily-badge.archive { background: var(--muted); }
 .daily-nav { margin-left: auto; display: flex; gap: 0.75rem; }
-.daily-nav a { color: var(--accent); text-decoration: none; font-weight: 600; white-space: nowrap; }
+.daily-nav a { color: var(--accent-strong); text-decoration: none; font-weight: 600; white-space: nowrap; }
 .daily-nav a:hover { text-decoration: underline; }
 .daily-intro { margin: 0; font-size: 0.92rem; }
 .daily-result { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; align-items: center; }

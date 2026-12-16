@@ -13,6 +13,7 @@ const PAGES: [string, string, string][] = [
   ['daily mini', './#/daily/mini', '.crossword-board .cw-cell'],
   ['daily sudoku', './#/daily/sudoku', '.sudoku-board .cell'],
   ['daily crossword', './#/daily/crossword', '.crossword-board .cw-cell'],
+  ['archive sudoku', './#/daily/sudoku/2026-12-11', '.sudoku-board .cell'],
   ['sudoku', './#/sudoku', '.sudoku-board .cell'],
   ['mini', './#/mini', '.crossword-board .cw-cell'],
   ['crossword', './#/crossword', '.crossword-board .cw-cell'],

@@ -95,6 +95,17 @@ test('daily sudoku: solved with hints shares a yellow box grid', async ({ page }
   expect(text).toContain('Daily Sudoku #1 ✅\n🟨🟨🟨\n🟨🟨🟨\n🟨🟨🟨\n')
 })
 
+test('sudoku: a digit typed right after clicking a square goes into that square', async ({ page }) => {
+  await page.goto('./#/sudoku')
+  const cell = page.locator('.sudoku-board .cell.entry').first()
+  await cell.click()
+  await page.keyboard.press('5') // no pause: the key must reach the square just selected
+  await expect(cell).toHaveText('5')
+  await page.locator('.sudoku-board .cell.entry').nth(1).click()
+  await page.keyboard.press('7')
+  await expect(page.locator('.sudoku-board .cell.entry').nth(1)).toHaveText('7')
+})
+
 test('practice crossword: revealing everything still celebrates, with a new-puzzle button', async ({ page }) => {
   await page.goto('./#/crossword')
   await page.getByRole('button', { name: 'Reveal all' }).click()
@@ -116,6 +127,9 @@ test.describe('on a phone', () => {
     await expect(keyboard).toBeVisible()
     // the cursor starts on 1-across (tapping that square again would switch to 1-down)
     for (const ch of 'HIS') await keyboard.getByRole('button', { name: ch, exact: true }).tap()
+    // saved by the time the letter shows: closing the tab straight after typing loses nothing
+    const saved = () => page.evaluate(() => localStorage.getItem('brain-games:daily-progress:mini-en') ?? '')
+    expect(await saved()).toContain('"H","I","S"')
     await expect(page.locator('.cw-cell.correct')).toHaveCount(3)
 
     await page.reload()

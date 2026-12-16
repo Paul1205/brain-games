@@ -1,4 +1,4 @@
-import react from '@vitejs/plugin-react'
+import preact from '@preact/preset-vite'
 import { defineConfig } from 'vite'
 import { routePreload } from './vite-plugin-route-preload.ts'
 import { serviceWorker } from './vite-plugin-sw.ts'
@@ -7,7 +7,8 @@ import { serviceWorker } from './vite-plugin-sw.ts'
 export default defineConfig({
   base: './',
   plugins: [
-    react(),
+    // React's API on Preact (react → preact/compat): about a quarter of the size
+    preact(),
     // keep in step with the lazy imports in src/games.ts
     routePreload({
       sudoku: 'src/games/sudoku/Sudoku.tsx',

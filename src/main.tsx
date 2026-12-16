@@ -1,3 +1,4 @@
+import { options } from 'preact'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import App from './App'
@@ -5,6 +6,12 @@ import { GAMES, routePage, StatsPage } from './games'
 import ErrorBoundary from './lib/ErrorBoundary'
 import { I18nProvider } from './lib/i18n'
 import './index.css'
+
+// Preact runs effects up to a frame after a render; React runs them before the next click or key
+// press. The games rely on that: effects save progress (a letter typed just before closing the tab
+// must not be lost) and keep keyboard handlers current. Running them right after each render, in
+// a microtask, gives React's guarantee.
+options.requestAnimationFrame = queueMicrotask
 
 const root = createRoot(document.getElementById('root')!)
 const render = () =>

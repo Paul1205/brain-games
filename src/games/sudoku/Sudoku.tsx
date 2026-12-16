@@ -7,6 +7,7 @@ import { clearProgress, dailyRng, dateKey, getDailyResult, loadProgress, saveDai
 import type { Rng } from '../../lib/random'
 import { formatTime, getStats, recordResult } from '../../lib/stats'
 import { HINTED, MISTAKE, sudokuShareGrid } from './shareGrid'
+import { dailyDifficulty } from './daily'
 import { boxOf, colOf, findConflicts, generatePuzzle, rowOf, type Difficulty, type Puzzle } from './engine'
 
 const DIFFICULTIES: Difficulty[] = ['easy', 'medium', 'hard', 'expert']
@@ -24,9 +25,6 @@ interface State {
   /** solved just now in this session (not reopened already solved): show the celebration */
   celebrate: boolean
 }
-
-/** The daily puzzle is always this difficulty, so everyone's times are comparable. */
-export const DAILY_DIFFICULTY: Difficulty = 'medium'
 
 function newState(difficulty: Difficulty, rng?: Rng): State {
   const game = generatePuzzle(difficulty, rng)
@@ -57,7 +55,7 @@ function validProgress(st: State, p: Progress | undefined): p is Progress {
 
 /** Today's puzzle: finished if already solved on this device, otherwise resumed from saved progress. */
 function dailyState(key: string, saved: DailyResult | undefined): State {
-  const st = newState(DAILY_DIFFICULTY, dailyRng('sudoku', key))
+  const st = newState(dailyDifficulty(key), dailyRng('sudoku', key))
   if (saved) {
     return { ...st, values: st.game.solution.slice(), seconds: saved.seconds, mistakes: saved.mistakes, hintsUsed: saved.helps, done: true }
   }
@@ -73,7 +71,7 @@ export default function Sudoku({ daily = false }: { daily?: boolean }) {
   const { t } = useI18n()
   // fixed when the page opens, so playing past midnight keeps the same puzzle
   const [today] = useState(() => dateKey())
-  const [difficulty, setDifficulty] = useState<Difficulty>(daily ? DAILY_DIFFICULTY : 'easy')
+  const [difficulty, setDifficulty] = useState<Difficulty>(daily ? dailyDifficulty(today) : 'easy')
   const [saved] = useState(() => (daily ? getDailyResult('sudoku', today) : undefined))
   const [s, setS] = useState<State>(() => (daily ? dailyState(today, saved) : newState('easy')))
   const dailyResult: DailyResult | undefined =
@@ -223,7 +221,7 @@ export default function Sudoku({ daily = false }: { daily?: boolean }) {
       {daily && <DailyBanner game="sudoku" slot="sudoku" dateKey={today} result={dailyResult} />}
       <div className="toolbar">
         {daily ? (
-          <span className="muted">{t(`sudoku.${DAILY_DIFFICULTY}`)}</span>
+          <span className="muted">{t(`sudoku.${dailyDifficulty(today)}`)}</span>
         ) : (
         <div className="segmented" role="group" aria-label={t('sudoku.difficulty')}>
           {DIFFICULTIES.map((d) => (

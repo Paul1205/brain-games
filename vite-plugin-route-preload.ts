@@ -33,7 +33,7 @@ export function routePreload(routes: Record<string, string>): Plugin {
       }
       const html = bundle['index.html']
       if (!html || html.type !== 'asset') this.error('route-preload: index.html not found')
-      const script = `<script>(function(){var m=${JSON.stringify(files)};var r=location.hash.replace(/^#\\/?(daily\\/)?/,'');(m[r]||[]).forEach(function(f){var l=document.createElement('link');l.rel='modulepreload';l.href='./'+f;document.head.appendChild(l)})})()</script>`
+      const script = `<script>(function(){var m=${JSON.stringify(files)};var r=location.hash.replace(/^#\\/?(daily\\/)?/,'').split('/')[0];(m[r]||[]).forEach(function(f){var l=document.createElement('link');l.rel='modulepreload';l.href='./'+f;document.head.appendChild(l)})})()</script>`
       // right after <meta charset> (which must come first): an inline script placed after a
       // stylesheet would wait for the stylesheet to download
       const source = String(html.source)

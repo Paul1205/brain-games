@@ -10,6 +10,7 @@ import {
   dateKey,
   formatCountdown,
   getDailyResult,
+  isArchiveDate,
   loadProgress,
   msUntilTomorrow,
   puzzleNumber,
@@ -197,6 +198,32 @@ describe('corrupted saved data never crashes the app', () => {
     expect(getStats('sudoku')).toEqual({ played: 4, won: 2, bestTimes: { easy: 80 } })
     store.set('brain-games:stats:v1', JSON.stringify({ sudoku: { played: 3, won: 1, bestTimes: 7 } }))
     expect(getStats('sudoku')).toEqual({ played: 3, won: 1 })
+  })
+})
+
+describe('archive', () => {
+  it('opens past days from puzzle #1 up to yesterday, and nothing else', () => {
+    const today = '2026-12-16'
+    expect(isArchiveDate('2026-12-11', today)).toBe(true)
+    expect(isArchiveDate('2026-12-15', today)).toBe(true)
+    expect(isArchiveDate('2026-12-16', today)).toBe(false) // today is the normal daily
+    expect(isArchiveDate('2026-12-17', today)).toBe(false)
+    expect(isArchiveDate('2026-12-10', today)).toBe(false) // before puzzle #1
+    expect(isArchiveDate('2027-02-30', '2027-06-01')).toBe(false)
+    expect(isArchiveDate('16-12-2026', today)).toBe(false)
+  })
+
+  it('late solves from the archive count as solved but never toward a streak', () => {
+    const store = new Map<string, string>()
+    globalThis.localStorage = {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => void store.set(k, v),
+    } as Storage
+    saveDailyResult('sudoku', '2026-12-14', { seconds: 100, mistakes: 0, helps: 0 })
+    saveDailyResult('sudoku', '2026-12-15', { seconds: 100, mistakes: 0, helps: 0, late: true })
+    saveDailyResult('sudoku', '2026-12-16', { seconds: 100, mistakes: 0, helps: 0 })
+    expect(getDailyResult('sudoku', '2026-12-15')?.late).toBe(true)
+    expect(currentStreak('sudoku', '2026-12-16')).toBe(1)
   })
 })
 

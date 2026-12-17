@@ -3,6 +3,7 @@ import DailyBanner from '../../lib/DailyBanner'
 import SolvedCard from '../../lib/SolvedCard'
 import { launchConfetti } from '../../lib/confetti'
 import { useI18n } from '../../lib/context'
+import { focusOnMount } from '../../lib/focus'
 import { clearProgress, dateKey, getDailyResult, loadProgress, saveDailyResult, saveProgress, type DailyResult } from '../../lib/daily'
 import { questionId } from '../../lib/rotation'
 import { dailyTriviaQuestions, DAILY_QUESTIONS, triviaShareGrid, type DailyQuestion } from './daily'
@@ -128,7 +129,7 @@ export default function DailyTrivia({ date }: { date?: string }) {
       <div className="game trivia">
         {banner}
         <p className="lead">{t('trivia.dailyIntro', { n: DAILY_QUESTIONS, s: SECONDS })}</p>
-        <button className="primary" onClick={start} autoFocus>
+        <button className="primary" onClick={start} ref={focusOnMount}>
           {saved ? t('trivia.resume', { i: saved.picks.length + 1, n: DAILY_QUESTIONS }) : t('trivia.start')}
         </button>
       </div>

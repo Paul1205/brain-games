@@ -177,7 +177,11 @@ test('practice trivia: number keys answer, 50:50 takes away two wrong answers on
   await fifty.click()
   await expect(page.locator('.option.removed')).toHaveCount(2)
   await expect(fifty).toBeDisabled()
-  await page.keyboard.press('1')
+  // focus elsewhere first, as a keyboard user might be: "Next" must still take the focus
+  await page.locator('.how-to summary').focus()
+  // the 50:50 is random: press the key of an answer it left
+  const left = await page.locator('.options .option').evaluateAll((els) => els.findIndex((el) => !el.classList.contains('removed')))
+  await page.keyboard.press(String(left + 1))
   await expect(page.locator('.feedback')).toBeVisible()
   await expect(page.locator('.feedback .report-link')).toHaveAttribute('href', /github\.com\/Paul1205\/brain-games\/issues\/new\?title=Trivia/)
   await page.keyboard.press('Enter')

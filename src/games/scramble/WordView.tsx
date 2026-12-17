@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useI18n } from '../../lib/context'
+import { focusOnMount } from '../../lib/focus'
 import { clean, type Word, type WordState } from './word'
 
 interface Props {
@@ -89,7 +90,7 @@ export default function WordView({ w, index, total, score, state, onChange, onNe
       ) : (
         <div className="feedback">
           <p>{status === 'solved' ? t('scr.nice') : t('scr.was', { w: w.answer })}</p>
-          <button onClick={onNext} autoFocus>
+          <button onClick={onNext} ref={focusOnMount}>
             {index + 1 >= total ? t('seeResults') : t('scr.next')}
           </button>
         </div>

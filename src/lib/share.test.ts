@@ -4,7 +4,7 @@ import { classicShareGrid, miniShareGrid } from '../games/crossword/shareGrid'
 import { miniPuzzle } from '../games/mini/mini'
 import { sudokuShareGrid, HINTED, MISTAKE } from '../games/sudoku/shareGrid'
 import type { Translate } from './context'
-import { dailyShareText } from './share'
+import { dailyShareText, todayShareText } from './share'
 import { STRINGS } from './strings'
 
 const t: Translate = (key, vars) => {
@@ -89,5 +89,23 @@ describe('share text', () => {
     vi.stubGlobal('location', { origin: 'https://example.test', pathname: '/' })
     const text = dailyShareText(t, 'trivia', 7, { seconds: 52, mistakes: 1, helps: 1, grid: '🟩🟩🟥🟩🟩' }, 2)
     expect(text).toBe('Daily Trivia #7 ✅\n🟩🟩🟥🟩🟩\n⏱ 0:52 · 4 of 5 correct\n🔥 2-day streak\nhttps://example.test/#/daily/trivia')
+  })
+
+  it('shares the whole day in one message, solved or not, without spoilers', () => {
+    vi.stubGlobal('location', { origin: 'https://example.test', pathname: '/' })
+    const text = todayShareText(t, 'en', '2026-12-17', 7, [
+      { game: 'mini', emoji: '🧩', result: { seconds: 83, mistakes: 0, helps: 0, grid: '🟩' } },
+      { game: 'crossword', emoji: '✏️' },
+      { game: 'trivia', emoji: '🧠', result: { seconds: 40, mistakes: 1, helps: 1, grid: '🟩🟩🟥🟩🟩' } },
+      { game: 'scramble', emoji: '🔤', result: { seconds: 90, mistakes: 0, helps: 1, grid: '🟩🟨🟩🟩🟩' } },
+    ])
+    expect(text.split('\n')).toEqual([
+      'Brain Games · 17 Dec (#7)',
+      '🧩 Daily Mini: ✅ 1:23',
+      '✏️ Daily Crossword: —',
+      '🧠 Daily Trivia: ✅ 4 of 5 correct',
+      '🔤 Daily Scramble: ✅ 5 of 5 words solved',
+      'https://example.test/',
+    ])
   })
 })

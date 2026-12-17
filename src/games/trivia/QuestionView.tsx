@@ -30,6 +30,14 @@ export default function QuestionView({
   const answered = round.picked !== null
   const [text, answers, note] = q[lang]
   const correctText = answers[0]
+  const verdict =
+    round.picked === null
+      ? ''
+      : round.picked === 0
+        ? t('trivia.correct')
+        : round.picked === -1
+          ? t('trivia.timeUp', { a: correctText })
+          : t('trivia.wrong', { a: correctText })
 
   useEffect(() => {
     if (answered) return
@@ -75,14 +83,14 @@ export default function QuestionView({
           )
         })}
       </div>
+      {/* always on the page, so screen readers announce the verdict the moment it appears */}
+      <p className="visually-hidden" role="status">
+        {verdict}
+      </p>
       {answered && (
         <div className="feedback">
           <p>
-            {round.picked === 0
-              ? t('trivia.correct')
-              : round.picked === -1
-                ? t('trivia.timeUp', { a: correctText })
-                : t('trivia.wrong', { a: correctText })}
+            {verdict}
             {note ? ` ${note}` : ''}
           </p>
           <a className="report-link" href={triviaReport(q)} target="_blank" rel="noopener noreferrer">

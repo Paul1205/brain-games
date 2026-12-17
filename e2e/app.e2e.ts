@@ -148,6 +148,9 @@ test('daily scramble: help and give-ups show in the share, and a reload keeps th
     await input.press('Enter')
     await page.getByRole('button', { name: last ? 'See results' : 'Next word' }).click()
   }
+  await input.fill('SALE')
+  await input.press('Enter')
+  await expect(page.locator('.game [role="status"]')).toHaveText('Not quite — try again (attempt 1).')
   await solve('SEAL')
   await page.getByRole('button', { name: 'Show clue' }).click()
   await page.reload() // the clue stays taken: RUGBY still counts as helped
@@ -170,6 +173,32 @@ test('daily scramble: help and give-ups show in the share, and a reload keeps th
   await expect(page.locator('.daily-banner.solved')).toContainText('4 of 5 words solved')
 })
 
+test.describe('on a phone, the home page', () => {
+  const { defaultBrowserType: _, ...pixel } = devices['Pixel 7']
+  test.use(pixel)
+
+  test('fits the dailies in two columns, and shares the whole day in one message', async ({ page }) => {
+    await captureShares(page)
+    await page.clock.setFixedTime(DAY_ONE)
+    await page.addInitScript(() => {
+      localStorage.setItem('brain-games:daily:trivia', JSON.stringify({ '2026-12-11': { seconds: 40, mistakes: 1, helps: 1, grid: '🟩🟩🟥🟩🟩' } }))
+    })
+    await page.goto('./')
+    const cards = page.locator('.daily-card')
+    await expect(cards).toHaveCount(5)
+    const [a, b] = [await cards.nth(0).boundingBox(), await cards.nth(1).boundingBox()]
+    expect(a!.y).toBe(b!.y) // side by side
+    // the regular games start on the first screen
+    expect((await page.locator('.game-card').first().boundingBox())!.y).toBeLessThan(page.viewportSize()!.height * 1.6)
+    await page.getByRole('button', { name: 'Share today’s results' }).click()
+    await expect.poll(() => shared(page)).toHaveLength(1)
+    const [text] = await shared(page)
+    expect(text).toContain('Brain Games · 11 Dec (#1)')
+    expect(text).toContain('🧠 Daily Trivia: ✅ 4 of 5 correct')
+    expect(text).toContain('🧩 Daily Mini: —')
+  })
+})
+
 test('practice trivia: number keys answer, 50:50 takes away two wrong answers once, and categories add up on the stats page', async ({ page }) => {
   await page.goto('./#/trivia')
   await page.getByRole('button', { name: '🎲 Mixed bag' }).click()
@@ -183,6 +212,8 @@ test('practice trivia: number keys answer, 50:50 takes away two wrong answers on
   const left = await page.locator('.options .option').evaluateAll((els) => els.findIndex((el) => !el.classList.contains('removed')))
   await page.keyboard.press(String(left + 1))
   await expect(page.locator('.feedback')).toBeVisible()
+  // screen readers hear the verdict, not just the focused "Next" button
+  await expect(page.locator('.game [role="status"]')).toHaveText(/Correct!|The answer is/)
   await expect(page.locator('.feedback .report-link')).toHaveAttribute('href', /github\.com\/Paul1205\/brain-games\/issues\/new\?title=Trivia/)
   await page.keyboard.press('Enter')
   await expect(page.getByText('Question 2/10')).toBeVisible()

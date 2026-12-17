@@ -2,9 +2,12 @@ import { Suspense, useEffect, useState } from 'react'
 import { DAILY_GAMES, GAMES, route, StatsPage } from './games'
 import { currentStreak, dailySlot, dateKey, getDailyResult, puzzleNumber, type DailyGame } from './lib/daily'
 import HowToPlay from './lib/HowToPlay'
+import TodayShare from './lib/TodayShare'
 import { useI18n } from './lib/context'
 import { LanguageSelector } from './lib/i18n'
 import { formatTime, getStats } from './lib/stats'
+
+const emojiOf = (id: string) => GAMES.find((g) => g.id === id)!.emoji
 
 export default function App() {
   const { lang, t } = useI18n()
@@ -79,6 +82,12 @@ export default function App() {
     )
   }
 
+  const todayKey = dateKey()
+  const today = DAILY_GAMES.map((id) => {
+    const slot = dailySlot(id, lang)
+    return { id, slot, result: getDailyResult(slot, todayKey) }
+  })
+
   return (
     <div className="app">
       <div className="hub-lang">
@@ -97,16 +106,13 @@ export default function App() {
           {t('daily.sub')} <a href="#/stats">{t('daily.archiveLink')}</a>
         </p>
         <div className="daily-cards">
-          {DAILY_GAMES.map((id) => {
-            const slot = dailySlot(id, lang)
-            const today = dateKey()
-            const result = getDailyResult(slot, today)
-            const streak = currentStreak(slot, today)
+          {today.map(({ id, slot, result }) => {
+            const streak = currentStreak(slot, todayKey)
             return (
               <a key={id} className={`daily-card ${result ? 'solved' : ''}`} href={`#/daily/${id}`}>
-                <span className="daily-badge">#{puzzleNumber(today)}</span>
+                <span className="daily-badge">#{puzzleNumber(todayKey)}</span>
                 <h3>
-                  <span aria-hidden>{GAMES.find((g) => g.id === id)!.emoji}</span> {t(`daily.${id}`)}
+                  <span aria-hidden>{emojiOf(id)}</span> {t(`daily.${id}`)}
                 </h3>
                 <span className="daily-status">
                   {result ? `✅ ${t('daily.solvedIn', { time: formatTime(result.seconds) })}` : t('daily.notSolved')}
@@ -116,6 +122,7 @@ export default function App() {
             )
           })}
         </div>
+        <TodayShare dateKey={todayKey} n={puzzleNumber(todayKey)} daily={today.map(({ id, result }) => ({ game: id, emoji: emojiOf(id), result }))} />
       </section>
       <main className="hub">
         {GAMES.map((g) => {

@@ -1,4 +1,5 @@
 import { sample, shuffle, type Rng } from './random'
+import { contentId } from './hash'
 import { readJsonObject } from './storage'
 
 /**
@@ -7,21 +8,17 @@ import { readJsonObject } from './storage'
  * the round takes them all, tops up with seen ones, and that pool starts a fresh cycle.
  */
 
-/** Anything with English text first, which is what its id is made from. */
-export type Rotatable = { en: readonly [string, ...unknown[]] }
+/** Anything with English text first, which is what its id is made from, or the id itself. */
+export type Rotatable = { id: string; en?: unknown } | { id?: undefined; en: readonly [string, ...unknown[]] }
 
 /** Where each game keeps the ids it has shown. Not part of backups: losing it only resets the cycle. */
 export const SEEN_KEYS = { trivia: 'brain-games:trivia-seen', facts: 'brain-games:facts-seen' } as const
 export type SeenKey = keyof typeof SEEN_KEYS
 
-/** A short, stable id from the English wording (FNV-1a), so the saved list stays small. */
+/** A short, stable id from the English wording (FNV-1a), so the saved list stays small. Content
+ * downloaded in one language carries the id precomputed, since it has no English text. */
 export function questionId(q: Rotatable): string {
-  let h = 0x811c9dc5
-  for (let i = 0; i < q.en[0].length; i++) {
-    h ^= q.en[0].charCodeAt(i)
-    h = Math.imul(h, 0x01000193)
-  }
-  return (h >>> 0).toString(36)
+  return q.id ?? contentId(q.en![0])
 }
 
 export function pickRound<T extends Rotatable>(pool: readonly T[], seen: ReadonlySet<string>, n: number, rng: Rng = Math.random) {

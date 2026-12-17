@@ -19,5 +19,5 @@
     "erasableSyntaxOnly": true,
     "noFallthroughCasesInSwitch": true
   },
-  "include": ["vite.config.ts", "vite-plugin-sw.ts", "vite-plugin-route-preload.ts", "playwright.config.ts"]
+  "include": ["vite.config.ts", "vite-plugin-sw.ts", "vite-plugin-route-preload.ts", "vite-plugin-split-lang.ts", "playwright.config.ts"]
 }

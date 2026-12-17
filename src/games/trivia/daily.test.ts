@@ -4,10 +4,13 @@ import { addDays } from '../../lib/history'
 import { questionId } from '../../lib/rotation'
 import { dailyTriviaQuestions, DAILY_QUESTIONS, lastFreshDay, triviaShareGrid } from './daily'
 import DAILY_ORDER from './daily-order.json'
+import { makeBank, textOf } from './bank'
 import { QUESTIONS } from './questions'
 
+const BANK = makeBank('en', QUESTIONS)
+
 const FIRST = '2026-12-11'
-const days = (n: number) => Array.from({ length: n }, (_, k) => dailyTriviaQuestions(addDays(FIRST, k)))
+const days = (n: number) => Array.from({ length: n }, (_, k) => dailyTriviaQuestions(addDays(FIRST, k), BANK))
 const daysBetween = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / 86_400_000)
 
 describe('daily trivia', () => {
@@ -33,21 +36,21 @@ describe('daily trivia', () => {
   })
 
   it('is the same for everyone, with answers shuffled the same way', () => {
-    const a = dailyTriviaQuestions('2027-01-05')
-    const b = dailyTriviaQuestions('2027-01-05')
+    const a = dailyTriviaQuestions('2027-01-05', BANK)
+    const b = dailyTriviaQuestions('2027-01-05', BANK)
     expect(a).toEqual(b)
     for (const q of a) expect([...q.order].sort()).toEqual([0, 1, 2, 3])
-    expect(a.map(questionId)).not.toEqual(dailyTriviaQuestions('2027-01-06').map(questionId))
+    expect(a.map(questionId)).not.toEqual(dailyTriviaQuestions('2027-01-06', BANK).map(questionId))
   })
 
   it('keeps going after the order runs out, without breaking', () => {
-    const late = dailyTriviaQuestions('2028-06-01')
+    const late = dailyTriviaQuestions('2028-06-01', BANK)
     expect(late).toHaveLength(DAILY_QUESTIONS)
-    late.forEach((q) => expect(q.en[0]).toBeTruthy())
+    late.forEach((q) => expect(textOf(BANK, q.id)[0]).toBeTruthy())
   })
 
   it('first days are pinned (changing the order or the questions changes everyone’s daily)', () => {
-    expect(dailyTriviaQuestions(FIRST).map((q) => q.en[0])).toMatchInlineSnapshot(`
+    expect(dailyTriviaQuestions(FIRST, BANK).map((q) => textOf(BANK, q.id)[0])).toMatchInlineSnapshot(`
       [
         "How many continents are there, by the most common count?",
         "Who was the first person to walk on the Moon?",

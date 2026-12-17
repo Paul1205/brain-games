@@ -118,6 +118,9 @@ export default function FactOrFiction() {
           </div>
         )}
       </div>
+      <p className="visually-hidden" role="status">
+        {guess === null ? '' : `${t(right ? 'trivia.correct' : 'facts.wrong')} ${t(card.isFact ? 'facts.isFact' : 'facts.isFiction')}. ${explanation}`}
+      </p>
       {guess === null ? (
         <div className="options two">
           <button className="option fact-btn" onClick={() => answer(true)}>

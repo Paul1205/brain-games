@@ -3,23 +3,26 @@ import { useI18n } from '../../lib/context'
 import { focusOnMount } from '../../lib/focus'
 import { answerKey } from '../../lib/keys'
 import { reportUrl } from '../../lib/report'
-import { questionId } from '../../lib/rotation'
-import type { Question } from './questions'
-import { SECONDS, type Round } from './round'
+import { textOf, type Bank } from './bank'
+import type { Localized } from './questions'
+import { SECONDS, type Round, type RoundQuestion } from './round'
 
-function triviaReport(q: Question): string {
-  const line = (lang: 'en' | 'ro') => `${q[lang][0]} → ${q[lang][1][0]} (${q[lang][1].slice(1).join(' / ')})`
-  return reportUrl(`Trivia: ${q.en[0]}`, [`Question \`${questionId(q)}\` (${q.c})`, '', `EN: ${line('en')}`, `RO: ${line('ro')}`])
+function triviaReport(q: RoundQuestion, lang: string, [text, answers]: Localized): string {
+  const line = `${text} → ${answers[0]} (${answers.slice(1).join(' / ')})`
+  return reportUrl(`Trivia: ${text}`, [`Question \`${q.id}\` (${q.c})`, '', `${lang.toUpperCase()}: ${line}`])
 }
 
 /** The question on screen: progress, timer bar, answers, and feedback once answered. */
 export default function QuestionView({
   round,
+  bank,
   onPick,
   onNext,
   onFiftyFifty,
 }: {
   round: Round
+  /** The question text, in the current language. */
+  bank: Bank
   onPick: (i: number) => void
   onNext: () => void
   /** Practice rounds offer the 50:50 lifeline. */
@@ -28,8 +31,17 @@ export default function QuestionView({
   const { lang, t } = useI18n()
   const q = round.questions[round.index]
   const answered = round.picked !== null
-  const [text, answers, note] = q[lang]
+  const localized = textOf(bank, q.id)
+  const [text, answers, note] = localized
   const correctText = answers[0]
+  const verdict =
+    round.picked === null
+      ? ''
+      : round.picked === 0
+        ? t('trivia.correct')
+        : round.picked === -1
+          ? t('trivia.timeUp', { a: correctText })
+          : t('trivia.wrong', { a: correctText })
 
   useEffect(() => {
     if (answered) return
@@ -75,17 +87,17 @@ export default function QuestionView({
           )
         })}
       </div>
+      {/* always on the page, so screen readers announce the verdict the moment it appears */}
+      <p className="visually-hidden" role="status">
+        {verdict}
+      </p>
       {answered && (
         <div className="feedback">
           <p>
-            {round.picked === 0
-              ? t('trivia.correct')
-              : round.picked === -1
-                ? t('trivia.timeUp', { a: correctText })
-                : t('trivia.wrong', { a: correctText })}
+            {verdict}
             {note ? ` ${note}` : ''}
           </p>
-          <a className="report-link" href={triviaReport(q)} target="_blank" rel="noopener noreferrer">
+          <a className="report-link" href={triviaReport(q, lang, localized)} target="_blank" rel="noopener noreferrer">
             {t('report')}
           </a>
           <button onClick={onNext} ref={focusOnMount}>

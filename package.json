@@ -10,6 +10,7 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "size": "node tools/check-size.mjs",
+    "runway": "node tools/runway.mjs",
     "lint": "oxlint",
     "preview": "vite preview",
     "test": "vitest run",

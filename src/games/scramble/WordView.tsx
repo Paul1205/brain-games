@@ -19,12 +19,18 @@ interface Props {
 export default function WordView({ w, index, total, score, state, onChange, onNext, extra }: Props) {
   const { t } = useI18n()
   const [shake, setShake] = useState(false)
+  // wrong guesses so far on this word: each one is announced, numbered so a repeat still gets read
+  const [missed, setMissed] = useState({ index, n: 0 })
+  const misses = missed.index === index ? missed.n : 0
   const inputRef = useRef<HTMLInputElement>(null)
   const { guess, hints, clue, status } = state
 
   useEffect(() => {
     if (status === 'playing') inputRef.current?.focus()
   }, [index, status])
+
+  const announcement =
+    status === 'solved' ? t('scr.nice') : status === 'skipped' ? t('scr.was', { w: w.answer }) : misses ? t('scr.tryAgain', { n: misses }) : ''
 
   const submit = (e: FormEvent) => {
     e.preventDefault()
@@ -33,6 +39,7 @@ export default function WordView({ w, index, total, score, state, onChange, onNe
       onChange({ ...state, status: 'solved' })
     } else {
       setShake(true)
+      setMissed({ index, n: misses + 1 })
       setTimeout(() => setShake(false), 400)
     }
   }
@@ -61,6 +68,9 @@ export default function WordView({ w, index, total, score, state, onChange, onNe
       </div>
       {clue || status !== 'playing' ? <p className="clue">💡 {w.clue}</p> : null}
 
+      <p className="visually-hidden" role="status">
+        {announcement}
+      </p>
       {status === 'playing' ? (
         <>
           <form onSubmit={submit} className={`guess-form ${shake ? 'shake' : ''}`}>

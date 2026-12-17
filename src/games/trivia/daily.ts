@@ -1,9 +1,9 @@
 import { addDays } from '../../lib/history'
 import { dailyRng, puzzleNumber } from '../../lib/daily'
 import { shuffle } from '../../lib/random'
-import { questionId } from '../../lib/rotation'
 import DAILY_ORDER from './daily-order.json'
-import { QUESTIONS, type Question } from './questions'
+import type { Bank } from './bank'
+import type { RoundQuestion } from './round'
 
 /**
  * Daily Trivia: five questions a day, the same for everyone, read in turn from a fixed play
@@ -18,17 +18,14 @@ import { QUESTIONS, type Question } from './questions'
 export const DAILY_QUESTIONS = 5
 const FIRST_DAY = '2026-12-11'
 
-const byId = new Map(QUESTIONS.map((q) => [questionId(q), q]))
-
-export type DailyQuestion = Question & { order: number[] }
-
-export function dailyTriviaQuestions(key: string, order: readonly string[] = DAILY_ORDER): DailyQuestion[] {
+/** The day's five questions, the same in either language's bank (only the text differs). */
+export function dailyTriviaQuestions(key: string, bank: Bank, order: readonly string[] = DAILY_ORDER): RoundQuestion[] {
   const start = (puzzleNumber(key) - 1) * DAILY_QUESTIONS
   // answers come in the same shuffled order for everyone, so shared results match
   const rng = dailyRng('trivia', key)
   return Array.from({ length: DAILY_QUESTIONS }, (_, k) => {
     const id = order[(((start + k) % order.length) + order.length) % order.length]
-    return { ...byId.get(id)!, order: shuffle([0, 1, 2, 3], rng) }
+    return { id, c: bank.byId.get(id)!.c, order: shuffle([0, 1, 2, 3], rng) }
   })
 }
 

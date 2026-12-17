@@ -2,6 +2,7 @@ import preact from '@preact/preset-vite'
 import { defineConfig } from 'vite'
 import { routePreload } from './vite-plugin-route-preload.ts'
 import { serviceWorker } from './vite-plugin-sw.ts'
+import { splitLanguages } from './vite-plugin-split-lang.ts'
 
 // base './' makes the build work from any sub-path (e.g. GitHub Pages)
 export default defineConfig({
@@ -19,6 +20,8 @@ export default defineConfig({
       scramble: 'src/games/scramble/Scramble.tsx',
       stats: 'src/stats/Stats.tsx',
     }),
+    // `?lang=en` imports of bilingual content get just that language (the trivia bank)
+    splitLanguages(),
     serviceWorker(),
   ],
 })

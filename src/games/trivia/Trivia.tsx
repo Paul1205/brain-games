@@ -3,19 +3,20 @@ import { useI18n } from '../../lib/context'
 import { shuffle } from '../../lib/random'
 import { getStats, recordResult } from '../../lib/stats'
 import DailyTrivia from './DailyTrivia'
-import { CATEGORIES, QUESTIONS, type CategoryId } from './questions'
+import { useBank, type Bank } from './bank'
+import { CATEGORIES, type CategoryId } from './categories'
 import QuestionView from './QuestionView'
 import { answer, fiftyFifty, newRound, nextQuestion, SECONDS, useCategoryTally, useQuestionTimer, type Round } from './round'
 import { loadSeen, pickRound, saveSeen } from '../../lib/rotation'
 
 const ROUND = 10
 
-function makeRound(cat: CategoryId | 'all'): Round {
-  const pool = cat === 'all' ? QUESTIONS : QUESTIONS.filter((q) => q.c === cat)
+function makeRound(bank: Bank, cat: CategoryId | 'all'): Round {
+  const pool = cat === 'all' ? bank.questions : bank.questions.filter((q) => q.c === cat)
   const { picked, seen } = pickRound(pool, loadSeen('trivia'), ROUND)
   saveSeen('trivia', seen)
   return newRound(
-    picked.map((q) => ({ ...q, order: shuffle([0, 1, 2, 3]) })),
+    picked.map((q) => ({ id: q.id, c: q.c, order: shuffle([0, 1, 2, 3]) })),
     { lifeline: true },
   )
 }
@@ -25,7 +26,8 @@ export default function Trivia({ daily = false, date }: { daily?: boolean; date?
 }
 
 function PracticeTrivia() {
-  const { t } = useI18n()
+  const { lang, t } = useI18n()
+  const bank = useBank(lang)
   const [category, setCategory] = useState<CategoryId | 'all' | null>(null)
   const [round, setRound] = useState<Round | null>(null)
   const [finished, setFinished] = useState(false)
@@ -35,8 +37,9 @@ function PracticeTrivia() {
   const pick = useCallback((i: number) => setRound((r) => r && answer(r, i)), [])
 
   const begin = (cat: CategoryId | 'all') => {
+    if (!bank) return
     setCategory(cat)
-    setRound(makeRound(cat))
+    setRound(makeRound(bank, cat))
     setFinished(false)
   }
 
@@ -88,9 +91,11 @@ function PracticeTrivia() {
     )
   }
 
+  if (!bank) return <p className="muted loading">{t('loading')}</p>
+
   return (
     <div className="game trivia">
-      <QuestionView round={round} onPick={pick} onNext={next} onFiftyFifty={() => setRound((r) => r && fiftyFifty(r))} />
+      <QuestionView round={round} bank={bank} onPick={pick} onNext={next} onFiftyFifty={() => setRound((r) => r && fiftyFifty(r))} />
     </div>
   )
 }

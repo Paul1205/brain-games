@@ -148,6 +148,9 @@ test('daily scramble: help and give-ups show in the share, and a reload keeps th
     await input.press('Enter')
     await page.getByRole('button', { name: last ? 'See results' : 'Next word' }).click()
   }
+  await input.fill('SALE')
+  await input.press('Enter')
+  await expect(page.locator('.game [role="status"]')).toHaveText('Not quite — try again (attempt 1).')
   await solve('SEAL')
   await page.getByRole('button', { name: 'Show clue' }).click()
   await page.reload() // the clue stays taken: RUGBY still counts as helped
@@ -170,6 +173,32 @@ test('daily scramble: help and give-ups show in the share, and a reload keeps th
   await expect(page.locator('.daily-banner.solved')).toContainText('4 of 5 words solved')
 })
 
+test.describe('on a phone, the home page', () => {
+  const { defaultBrowserType: _, ...pixel } = devices['Pixel 7']
+  test.use(pixel)
+
+  test('fits the dailies in two columns, and shares the whole day in one message', async ({ page }) => {
+    await captureShares(page)
+    await page.clock.setFixedTime(DAY_ONE)
+    await page.addInitScript(() => {
+      localStorage.setItem('brain-games:daily:trivia', JSON.stringify({ '2026-12-11': { seconds: 40, mistakes: 1, helps: 1, grid: '🟩🟩🟥🟩🟩' } }))
+    })
+    await page.goto('./')
+    const cards = page.locator('.daily-card')
+    await expect(cards).toHaveCount(5)
+    const [a, b] = [await cards.nth(0).boundingBox(), await cards.nth(1).boundingBox()]
+    expect(a!.y).toBe(b!.y) // side by side
+    // the regular games start on the first screen
+    expect((await page.locator('.game-card').first().boundingBox())!.y).toBeLessThan(page.viewportSize()!.height * 1.6)
+    await page.getByRole('button', { name: 'Share today’s results' }).click()
+    await expect.poll(() => shared(page)).toHaveLength(1)
+    const [text] = await shared(page)
+    expect(text).toContain('Brain Games · 11 Dec (#1)')
+    expect(text).toContain('🧠 Daily Trivia: ✅ 4 of 5 correct')
+    expect(text).toContain('🧩 Daily Mini: —')
+  })
+})
+
 test('practice trivia: number keys answer, 50:50 takes away two wrong answers once, and categories add up on the stats page', async ({ page }) => {
   await page.goto('./#/trivia')
   await page.getByRole('button', { name: '🎲 Mixed bag' }).click()
@@ -183,6 +212,8 @@ test('practice trivia: number keys answer, 50:50 takes away two wrong answers on
   const left = await page.locator('.options .option').evaluateAll((els) => els.findIndex((el) => !el.classList.contains('removed')))
   await page.keyboard.press(String(left + 1))
   await expect(page.locator('.feedback')).toBeVisible()
+  // screen readers hear the verdict, not just the focused "Next" button
+  await expect(page.locator('.game [role="status"]')).toHaveText(/Correct!|The answer is/)
   await expect(page.locator('.feedback .report-link')).toHaveAttribute('href', /github\.com\/Paul1205\/brain-games\/issues\/new\?title=Trivia/)
   await page.keyboard.press('Enter')
   await expect(page.getByText('Question 2/10')).toBeVisible()
@@ -195,6 +226,32 @@ test('practice trivia: number keys answer, 50:50 takes away two wrong answers on
   const cats = page.getByRole('region', { name: 'Trivia by category' })
   const counted = await cats.locator('.cat-pct').allTextContents()
   expect(counted.reduce((n, s) => n + Number(/of (\d+)\)/.exec(s)![1]), 0)).toBe(2)
+})
+
+test('trivia downloads only the questions in your language, and switching language mid-round keeps the round', async ({ page }) => {
+  const banks: string[] = []
+  page.on('response', (r) => {
+    if (/\/assets\/questions-[\w-]+\.js$/.test(r.url())) banks.push(r.url())
+  })
+  await page.goto('./#/trivia')
+  await page.getByRole('button', { name: '🎲 Mixed bag' }).click()
+  await page.locator('.options .option').first().click()
+  await page.getByRole('button', { name: /Next/ }).click()
+  await expect(page.getByText('Question 2/10')).toBeVisible()
+  const english = await page.locator('h2.question').textContent()
+  expect(banks).toHaveLength(1)
+  const [enBank] = banks
+  const body = await (await page.request.get(enBank)).text()
+  expect(body).toContain(english!)
+  expect(body).not.toMatch(/\bro:\[/)
+
+  await page.getByRole('group', { name: 'Language' }).getByRole('button', { name: 'RO' }).click()
+  await expect(page.getByText('Întrebarea 2/10')).toBeVisible()
+  await expect(page.locator('h2.question')).not.toHaveText(english!)
+  expect(banks).toHaveLength(2)
+  const ro = await (await page.request.get(banks[1])).text()
+  expect(ro).toContain((await page.locator('h2.question').textContent())!)
+  expect(ro).not.toContain(english!)
 })
 
 test('sudoku: a digit typed right after clicking a square goes into that square', async ({ page }) => {
@@ -368,6 +425,43 @@ test('archive: a missed day opens from the stats calendar, and solving it late k
   // days with no puzzle (yet) aren't in the archive
   await page.goto('./#/daily/mini/2026-12-20')
   await expect(page.getByRole('heading', { name: 'Brain Games', level: 1 })).toBeVisible()
+})
+
+test('archive: past Daily Trivia and Daily Scramble days save apart from today, and their results count as late', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-12-14T12:00:00'))
+  const stored = (key: string) => page.evaluate((k) => JSON.parse(localStorage.getItem(`brain-games:${k}`) ?? 'null'), key)
+
+  await page.goto('./#/daily/trivia/2026-12-12')
+  await expect(page.locator('.daily-banner .daily-badge')).toHaveText('Archive')
+  await page.getByRole('button', { name: 'Start' }).click()
+  await page.locator('.options .option').first().click()
+  expect((await stored('daily-progress:trivia:archive')).date).toBe('2026-12-12')
+  expect(await stored('daily-progress:trivia')).toBeNull()
+  await page.reload()
+  await page.getByRole('button', { name: 'Continue with question 2 of 5' }).click()
+  for (let k = 1; k < 5; k++) {
+    await page.locator('.options .option').first().click()
+    await page.getByRole('button', { name: k < 4 ? 'Next question' : 'See results' }).click()
+  }
+  await expect(page.getByRole('dialog', { name: 'Solved!' })).toBeVisible()
+  expect((await stored('daily:trivia'))['2026-12-12']).toMatchObject({ late: true })
+  expect(await stored('daily-progress:trivia:archive')).toBeNull()
+
+  await page.goto('./#/daily/scramble/2026-12-13')
+  await expect(page.locator('.daily-banner .daily-badge')).toHaveText('Archive')
+  for (let k = 0; k < 5; k++) {
+    await page.getByRole('button', { name: 'Give up' }).click()
+    if (k === 0) {
+      expect((await stored('daily-progress:scramble-en:archive')).date).toBe('2026-12-13')
+      expect(await stored('daily-progress:scramble-en')).toBeNull()
+    }
+    await page.getByRole('button', { name: k < 4 ? 'Next word' : 'See results' }).click()
+  }
+  await expect(page.getByRole('dialog', { name: 'Solved!' })).toBeVisible()
+  expect((await stored('daily:scramble-en'))['2026-12-13']).toMatchObject({ mistakes: 5, late: true })
+  expect(await stored('daily-progress:scramble-en:archive')).toBeNull()
+  // today's games are untouched
+  expect((await stored('daily:trivia'))['2026-12-14']).toBeUndefined()
 })
 
 test('damaged saved data does not take the site down', async ({ page }) => {

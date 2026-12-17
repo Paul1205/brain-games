@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import { seededRng } from '../../lib/random'
-import { CLUE_BANKS } from './clues'
+import { CANDIDATES, CLUE_BANKS } from './clues'
 import { extractRuns, generateCrossword } from './engine'
 
 const fold = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase()
 
 describe.each(Object.entries(CLUE_BANKS))('word bank (%s)', (_lang, bank) => {
-  it('has 100+ clean, unique answers whose clues do not give them away', () => {
-    expect(bank.length).toBeGreaterThanOrEqual(100)
+  it('has 600+ clean, unique answers whose clues do not give them away', () => {
+    expect(bank.length).toBeGreaterThanOrEqual(600)
     const answers = bank.map((e) => e.answer)
     expect(new Set(answers).size).toBe(answers.length)
     answers.forEach((a) => expect(a).toMatch(/^[A-Z]{3,9}$/))
@@ -18,7 +18,7 @@ describe.each(Object.entries(CLUE_BANKS))('word bank (%s)', (_lang, bank) => {
 describe.each(Object.entries(CLUE_BANKS))('crossword generator (%s)', (_lang, bank) => {
   it('produces grids where every letter run is exactly a placed, numbered word', () => {
     for (let seed = 1; seed <= 60; seed++) {
-      const cw = generateCrossword(bank, { words: 12, rng: seededRng(seed) })
+      const cw = generateCrossword(bank, { words: 12, rng: seededRng(seed), pool: CANDIDATES })
       expect(cw.words.length).toBeGreaterThanOrEqual(10)
       expect(cw.rows).toBeLessThanOrEqual(13)
       expect(cw.cols).toBeLessThanOrEqual(13)

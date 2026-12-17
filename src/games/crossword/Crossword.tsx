@@ -4,11 +4,11 @@ import DailyBanner from '../../lib/DailyBanner'
 import SolvedCard from '../../lib/SolvedCard'
 import { launchConfetti } from '../../lib/confetti'
 import { classicShareGrid, miniShareGrid } from './shareGrid'
-import { clearProgress, dailyRng, dateKey, getDailyResult, loadProgress, saveDailyResult, saveProgress, type DailyResult } from '../../lib/daily'
+import { clearProgress, dateKey, getDailyResult, loadProgress, saveDailyResult, saveProgress, type DailyResult } from '../../lib/daily'
 import { formatTime, recordResult } from '../../lib/stats'
-import { CLUE_BANKS } from './clues'
+import { dailyCrossword, practiceCrossword } from './clues'
 import { dailyMiniIndex, miniPuzzle, randomMiniIndex } from '../mini/mini'
-import { generateCrossword, type Crossword as CW, type Direction, type PlacedWord } from './engine'
+import { type Crossword as CW, type Direction, type PlacedWord } from './engine'
 
 type Cell = { r: number; c: number }
 
@@ -74,7 +74,6 @@ export default function Crossword({
   variant?: CrosswordVariant
 }) {
   const { lang, t } = useI18n()
-  const bank = CLUE_BANKS[lang]
   const mini = variant === 'mini'
   const game = mini ? 'mini' : 'crossword'
   // Daily crosswords differ by language (different word banks), so each language has its own series.
@@ -87,7 +86,7 @@ export default function Crossword({
   // which pool puzzle the mini is showing (unused for classic)
   const [miniIndex, setMiniIndex] = useState(() => (daily ? dailyMiniIndex(lang, today) : randomMiniIndex(lang, today)))
   const [cw, setCw] = useState<CW>(() =>
-    mini ? miniPuzzle(lang, miniIndex) : generateCrossword(bank, daily ? { rng: dailyRng('crossword', today, lang) } : {}),
+    mini ? miniPuzzle(lang, miniIndex) : daily ? dailyCrossword(lang, today) : practiceCrossword(lang),
   )
   // Phones and tablets get an on-screen keyboard instead of the system one, which would cover the grid.
   const [touch] = useState(() => typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches)
@@ -159,7 +158,7 @@ export default function Crossword({
       const i = randomMiniIndex(lang, today, miniIndex)
       setMiniIndex(i)
       next = miniPuzzle(lang, i)
-    } else next = generateCrossword(bank)
+    } else next = practiceCrossword(lang)
     setCw(next)
     setEntries(next.grid.map((row) => row.map(() => '')))
     setCursor({ r: next.words[0].row, c: next.words[0].col })

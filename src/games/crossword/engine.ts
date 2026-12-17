@@ -1,4 +1,4 @@
-import { shuffle, type Rng } from '../../lib/random'
+import { sample, shuffle, type Rng } from '../../lib/random'
 
 export interface ClueEntry {
   answer: string // uppercase A–Z only
@@ -195,9 +195,12 @@ function finalize(board: Board): Crossword {
 
 export function generateCrossword(
   bank: ClueEntry[],
-  opts: { words?: number; maxSize?: number; attempts?: number; rng?: Rng } = {},
+  opts: { words?: number; maxSize?: number; attempts?: number; rng?: Rng; pool?: number } = {},
 ): Crossword {
   const { words = 12, maxSize = 13, attempts = 40, rng = Math.random } = opts
+  // With a large bank, build from a random sample of it: generation time grows with the number
+  // of candidates, and a sample also caps how often any one word can come up.
+  if (opts.pool !== undefined && opts.pool < bank.length) bank = sample(bank, opts.pool, rng)
   let best: Board | null = null
   let bestScore = -Infinity
   for (let a = 0; a < attempts; a++) {

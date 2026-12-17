@@ -427,6 +427,43 @@ test('archive: a missed day opens from the stats calendar, and solving it late k
   await expect(page.getByRole('heading', { name: 'Brain Games', level: 1 })).toBeVisible()
 })
 
+test('archive: past Daily Trivia and Daily Scramble days save apart from today, and their results count as late', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-12-14T12:00:00'))
+  const stored = (key: string) => page.evaluate((k) => JSON.parse(localStorage.getItem(`brain-games:${k}`) ?? 'null'), key)
+
+  await page.goto('./#/daily/trivia/2026-12-12')
+  await expect(page.locator('.daily-banner .daily-badge')).toHaveText('Archive')
+  await page.getByRole('button', { name: 'Start' }).click()
+  await page.locator('.options .option').first().click()
+  expect((await stored('daily-progress:trivia:archive')).date).toBe('2026-12-12')
+  expect(await stored('daily-progress:trivia')).toBeNull()
+  await page.reload()
+  await page.getByRole('button', { name: 'Continue with question 2 of 5' }).click()
+  for (let k = 1; k < 5; k++) {
+    await page.locator('.options .option').first().click()
+    await page.getByRole('button', { name: k < 4 ? 'Next question' : 'See results' }).click()
+  }
+  await expect(page.getByRole('dialog', { name: 'Solved!' })).toBeVisible()
+  expect((await stored('daily:trivia'))['2026-12-12']).toMatchObject({ late: true })
+  expect(await stored('daily-progress:trivia:archive')).toBeNull()
+
+  await page.goto('./#/daily/scramble/2026-12-13')
+  await expect(page.locator('.daily-banner .daily-badge')).toHaveText('Archive')
+  for (let k = 0; k < 5; k++) {
+    await page.getByRole('button', { name: 'Give up' }).click()
+    if (k === 0) {
+      expect((await stored('daily-progress:scramble-en:archive')).date).toBe('2026-12-13')
+      expect(await stored('daily-progress:scramble-en')).toBeNull()
+    }
+    await page.getByRole('button', { name: k < 4 ? 'Next word' : 'See results' }).click()
+  }
+  await expect(page.getByRole('dialog', { name: 'Solved!' })).toBeVisible()
+  expect((await stored('daily:scramble-en'))['2026-12-13']).toMatchObject({ mistakes: 5, late: true })
+  expect(await stored('daily-progress:scramble-en:archive')).toBeNull()
+  // today's games are untouched
+  expect((await stored('daily:trivia'))['2026-12-14']).toBeUndefined()
+})
+
 test('damaged saved data does not take the site down', async ({ page }) => {
   await page.addInitScript(() => {
     if (sessionStorage.getItem('seeded')) return

@@ -1,10 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
-import DailyBanner from '../../lib/DailyBanner'
-import SolvedCard from '../../lib/SolvedCard'
-import { launchConfetti } from '../../lib/confetti'
 import { useI18n } from '../../lib/context'
-import { clearProgress, dailySlot, dateKey, getDailyResult, loadProgress, saveDailyResult, saveProgress, type DailyResult } from '../../lib/daily'
+import { dailySlot, dateKey, type DailyResult } from '../../lib/daily'
 import { formatTime } from '../../lib/stats'
+import { useDailyRun } from '../../lib/useDailyRun'
 import { dailyScrambleWords, DAILY_WORDS } from './daily'
 import { freshWord, markOf, scrambleShareGrid, wordPoints, type Mark, type WordState } from './word'
 import WordView from './WordView'
@@ -34,33 +32,29 @@ function validProgress(p: Progress | undefined): p is Progress {
   )
 }
 
-function dailyResult(marks: Mark[], seconds: number, archive: boolean): DailyResult {
+function dailyResult(marks: Mark[], seconds: number): DailyResult {
   const skipped = marks.filter((m) => m === 'skipped').length
   // any word not solved unaided counts as help, so only a clean sweep is "unaided" on the calendar
   const helps = marks.filter((m) => m !== 'clean').length
-  return { seconds, mistakes: skipped, helps, grid: scrambleShareGrid(marks), ...(archive && { late: true }) }
+  return { seconds, mistakes: skipped, helps, grid: scrambleShareGrid(marks) }
 }
 
 export default function DailyScramble({ date }: { date?: string }) {
   const { lang, t } = useI18n()
-  const today = date ?? dateKey()
-  const archive = Boolean(date)
-  const slot = dailySlot('scramble', lang)
-  const progressSlot = archive ? `${slot}:archive` : slot
-  const words = useMemo(() => dailyScrambleWords(lang, today), [lang, today])
-  const fingerprint = words.map((w) => w.answer).join(',')
-
-  const [result, setResult] = useState<DailyResult | undefined>(() => getDailyResult(slot, today))
-  const [initial] = useState(() => {
-    const p = result ? undefined : loadProgress<Progress>(progressSlot, today, fingerprint)
-    return validProgress(p) ? p : undefined
+  const words = useMemo(() => dailyScrambleWords(lang, date ?? dateKey()), [lang, date])
+  const run = useDailyRun<Progress>({
+    game: 'scramble',
+    slot: dailySlot('scramble', lang),
+    date,
+    fingerprint: words.map((w) => w.answer).join(','),
+    valid: validProgress,
   })
+  const { result, saved: initial } = run
   const [index, setIndex] = useState(initial?.index ?? 0)
   const [marks, setMarks] = useState<Mark[]>(initial?.marks ?? [])
   const [score, setScore] = useState(initial?.score ?? 0)
   const [seconds, setSeconds] = useState(initial?.seconds ?? 0)
   const [word, setWord] = useState<WordState>(initial?.word ?? freshWord)
-  const [showCard, setShowCard] = useState(false)
   const done = marks.length === DAILY_WORDS
 
   useEffect(() => {
@@ -72,12 +66,8 @@ export default function DailyScramble({ date }: { date?: string }) {
   // keep everything as it happens; the last word records the day's result at once
   useEffect(() => {
     if (result) return
-    if (done) {
-      saveDailyResult(slot, today, dailyResult(marks, seconds, archive))
-      clearProgress(progressSlot)
-    } else {
-      saveProgress<Progress>(progressSlot, today, fingerprint, { index, marks, score, seconds, word })
-    }
+    if (done) run.record(dailyResult(marks, seconds))
+    else run.save({ index, marks, score, seconds, word })
     // eslint-disable-next-line react-hooks/exhaustive-deps -- seconds are saved along with each change, and every 5 s
   }, [result, done, index, marks, score, word, Math.floor(seconds / 5)])
 
@@ -95,19 +85,15 @@ export default function DailyScramble({ date }: { date?: string }) {
       setWord(freshWord)
       return
     }
-    const r = dailyResult(marks, seconds, archive)
-    setResult(r)
-    setShowCard(true)
-    if (r.helps === 0) launchConfetti()
+    const r = dailyResult(marks, seconds)
+    run.finish(r, r.helps === 0)
   }
-
-  const banner = <DailyBanner game="scramble" slot={slot} dateKey={today} result={result} archive={archive} />
 
   if (result) {
     const squares = [...(result.grid ?? '')]
     return (
       <div className="game scramble">
-        {banner}
+        {run.banner}
         <ol className="trivia-review">
           {words.map((w, k) => (
             <li key={w.answer}>
@@ -118,21 +104,14 @@ export default function DailyScramble({ date }: { date?: string }) {
             </li>
           ))}
         </ol>
-        {showCard && (
-          <SolvedCard
-            daily={{ game: 'scramble', slot, dateKey: today, result, archive }}
-            seconds={result.seconds}
-            detail={t('scr.dailyScore', { c: DAILY_WORDS - result.mistakes, t: DAILY_WORDS })}
-            onClose={() => setShowCard(false)}
-          />
-        )}
+        {run.card(t('scr.dailyScore', { c: DAILY_WORDS - result.mistakes, t: DAILY_WORDS }))}
       </div>
     )
   }
 
   return (
     <div className="game scramble">
-      {banner}
+      {run.banner}
       <WordView
         w={words[index]}
         index={index}

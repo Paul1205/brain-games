@@ -1,10 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import DailyBanner from '../../lib/DailyBanner'
-import SolvedCard from '../../lib/SolvedCard'
-import { launchConfetti } from '../../lib/confetti'
 import { useI18n } from '../../lib/context'
 import { focusOnMount } from '../../lib/focus'
-import { clearProgress, dateKey, getDailyResult, loadProgress, saveDailyResult, saveProgress, type DailyResult } from '../../lib/daily'
+import { dateKey, type DailyResult } from '../../lib/daily'
+import { useDailyRun } from '../../lib/useDailyRun'
 import { textOf, useBank, type Bank } from './bank'
 import { dailyTriviaQuestions, DAILY_QUESTIONS, triviaShareGrid } from './daily'
 import QuestionView from './QuestionView'
@@ -31,10 +29,10 @@ function validProgress(p: Progress | undefined): p is Progress {
   )
 }
 
-function dailyResult(round: Round, archive: boolean): DailyResult {
+function dailyResult(round: Round): DailyResult {
   const wrong = round.picks.filter((i) => i !== 0).length
   // wrong answers count as help taken, so a perfect day shows as "unaided" on the stats calendar
-  return { seconds: round.seconds, mistakes: wrong, helps: wrong, grid: triviaShareGrid(round.picks), ...(archive && { late: true }) }
+  return { seconds: round.seconds, mistakes: wrong, helps: wrong, grid: triviaShareGrid(round.picks) }
 }
 
 function resume(questions: RoundQuestion[], p: Progress): Round {
@@ -50,22 +48,11 @@ export default function DailyTrivia({ date }: { date?: string }) {
 
 function Daily({ date, bank }: { date?: string; bank: Bank }) {
   const { t } = useI18n()
-  const today = date ?? dateKey()
-  const archive = Boolean(date)
-  // an archive day keeps its own in-progress save, so it never replaces today's
-  const progressSlot = archive ? `${SLOT}:archive` : SLOT
   // the same ids and answer order in either language, so switching language keeps the round
-  const questions = useMemo(() => dailyTriviaQuestions(today, bank), [today, bank])
-  const fingerprint = questions.map((q) => q.id).join(',')
-
-  const [result, setResult] = useState<DailyResult | undefined>(() => getDailyResult(SLOT, today))
-  const [saved] = useState(() => {
-    if (result) return undefined
-    const p = loadProgress<Progress>(progressSlot, today, fingerprint)
-    return validProgress(p) ? p : undefined
-  })
+  const questions = useMemo(() => dailyTriviaQuestions(date ?? dateKey(), bank), [date, bank])
+  const run = useDailyRun<Progress>({ game: 'trivia', slot: SLOT, date, fingerprint: questions.map((q) => q.id).join(','), valid: validProgress })
+  const { result, saved, banner } = run
   const [round, setRound] = useState<Round | null>(null)
-  const [showCard, setShowCard] = useState(false)
 
   useQuestionTimer(round, setRound, Boolean(result))
   useCategoryTally(round)
@@ -76,12 +63,8 @@ function Daily({ date, bank }: { date?: string; bank: Bank }) {
   const answeredCount = round?.picks.length ?? 0
   useEffect(() => {
     if (!round || result || answeredCount === 0) return
-    if (answeredCount < DAILY_QUESTIONS) {
-      saveProgress<Progress>(progressSlot, today, fingerprint, { picks: round.picks, score: round.score, streak: round.streak, seconds: round.seconds })
-    } else {
-      saveDailyResult(SLOT, today, dailyResult(round, archive))
-      clearProgress(progressSlot)
-    }
+    if (answeredCount < DAILY_QUESTIONS) run.save({ picks: round.picks, score: round.score, streak: round.streak, seconds: round.seconds })
+    else run.record(dailyResult(round))
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only when a new answer comes in
   }, [answeredCount])
 
@@ -90,13 +73,9 @@ function Daily({ date, bank }: { date?: string; bank: Bank }) {
   const next = () => {
     if (!round) return
     if (round.index + 1 < round.questions.length) return setRound(nextQuestion(round))
-    const r = dailyResult(round, archive)
-    setResult(r)
-    setShowCard(true)
-    if (r.mistakes === 0) launchConfetti()
+    const r = dailyResult(round)
+    run.finish(r, r.mistakes === 0)
   }
-
-  const banner = <DailyBanner game="trivia" slot={SLOT} dateKey={today} result={result} archive={archive} />
 
   if (result) {
     const marks = [...(result.grid ?? '')]
@@ -119,14 +98,7 @@ function Daily({ date, bank }: { date?: string; bank: Bank }) {
             )
           })}
         </ol>
-        {showCard && (
-          <SolvedCard
-            daily={{ game: 'trivia', slot: SLOT, dateKey: today, result, archive }}
-            seconds={result.seconds}
-            detail={t('trivia.correctOf', { c: correct, t: DAILY_QUESTIONS })}
-            onClose={() => setShowCard(false)}
-          />
-        )}
+        {run.card(t('trivia.correctOf', { c: correct, t: DAILY_QUESTIONS }))}
       </div>
     )
   }

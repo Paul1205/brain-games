@@ -78,4 +78,10 @@ describe('share text', () => {
     const text = dailyShareText(t, 'sudoku', 1, { seconds: 600, mistakes: 2, helps: 0 }, 1)
     expect(text).toBe('Daily Sudoku #1 ✅\n⏱ 10:00 · Mistakes: 2 · Hints: 0\nhttps://example.test/#/daily/sudoku')
   })
+
+  it('shares a trivia day as one square per question and the score', () => {
+    vi.stubGlobal('location', { origin: 'https://example.test', pathname: '/' })
+    const text = dailyShareText(t, 'trivia', 7, { seconds: 52, mistakes: 1, helps: 1, grid: '🟩🟩🟥🟩🟩' }, 2)
+    expect(text).toBe('Daily Trivia #7 ✅\n🟩🟩🟥🟩🟩\n⏱ 0:52 · 4 of 5 correct\n🔥 2-day streak\nhttps://example.test/#/daily/trivia')
+  })
 })

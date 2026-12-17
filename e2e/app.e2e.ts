@@ -35,7 +35,7 @@ test('hub lists the daily puzzles and every game', async ({ page }) => {
   await page.clock.setFixedTime(DAY_ONE)
   await page.goto('./')
   await expect(page.getByRole('heading', { name: 'Brain Games', level: 1 })).toBeVisible()
-  await expect(page.locator('.daily-card')).toHaveCount(3)
+  await expect(page.locator('.daily-card')).toHaveCount(4)
   await expect(page.locator('.daily-card .daily-badge').first()).toHaveText('#1')
   await expect(page.locator('.game-card')).toHaveCount(6)
 })
@@ -93,6 +93,48 @@ test('daily sudoku: solved with hints shares a yellow box grid', async ({ page }
   await expect.poll(() => shared(page)).toHaveLength(1)
   const [text] = await shared(page)
   expect(text).toContain('Daily Sudoku #1 ✅\n🟨🟨🟨\n🟨🟨🟨\n🟨🟨🟨\n')
+})
+
+test('daily trivia: one go, kept across a reload, then a share of one square per question', async ({ page }) => {
+  await captureShares(page)
+  await page.clock.setFixedTime(DAY_ONE)
+  await page.goto('./#/daily/trivia')
+  // day one's answers, pinned in src/games/trivia/daily.test.ts
+  const right = ['7', 'Neil Armstrong', 'Italy', 'Miguel de Cervantes', 'Fe']
+  const options = page.locator('.options .option')
+  const answerRight = (k: number) => options.filter({ hasText: new RegExp(`^${right[k]}$`) }).click()
+  await page.getByRole('button', { name: 'Start' }).click()
+  await answerRight(0)
+  await page.getByRole('button', { name: 'Next question' }).click()
+  await options.filter({ hasNotText: new RegExp(`^${right[1]}$`) }).first().click()
+  await expect(page.locator('.option.incorrect')).toHaveCount(1)
+
+  // a reload doesn't give the wrong answer back: it carries on with question 3
+  await page.reload()
+  await page.getByRole('button', { name: 'Continue with question 3 of 5' }).click()
+  await expect(page.getByText('Question 3/5')).toBeVisible()
+  for (const k of [2, 3, 4]) {
+    await answerRight(k)
+    await page.getByRole('button', { name: k < 4 ? 'Next question' : 'See results' }).click()
+  }
+
+  const card = page.getByRole('dialog', { name: 'Solved!' })
+  await expect(card).toBeInViewport()
+  await expect(card).toContainText('4 of 5 correct')
+  await card.getByRole('button', { name: 'Share result' }).click()
+  await expect.poll(() => shared(page)).toHaveLength(1)
+  const [text] = await shared(page)
+  expect(text).toContain('Daily Trivia #1 ✅\n🟩🟥🟩🟩🟩\n')
+  expect(text).toContain('4 of 5 correct')
+  expect(text).toMatch(/#\/daily\/trivia$/)
+  await expect(page.locator('.trivia-review li')).toHaveCount(5)
+
+  // solved for the day: reopening shows the result, not the questions again
+  await page.reload()
+  await expect(page.locator('.daily-banner.solved')).toContainText('4 of 5 correct')
+  await expect(page.getByRole('button', { name: 'Start' })).toHaveCount(0)
+  await page.goto('./')
+  await expect(page.locator('.daily-card.solved')).toContainText('Daily Trivia')
 })
 
 test('sudoku: a digit typed right after clicking a square goes into that square', async ({ page }) => {

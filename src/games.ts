@@ -27,7 +27,7 @@ export const GAMES: GameDef[] = [
   { id: 'scramble', emoji: '🔤', component: lazyGame(() => import('./games/scramble/Scramble')), restartOnLanguageChange: true },
 ]
 
-export const DAILY_GAMES: DailyGame[] = ['mini', 'sudoku', 'crossword']
+export const DAILY_GAMES: DailyGame[] = ['mini', 'sudoku', 'crossword', 'trivia']
 
 /** The stats page (#/stats): downloaded on demand like a game. */
 export const StatsPage = lazyGame<object>(() => import('./stats/Stats'))

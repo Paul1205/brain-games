@@ -1,6 +1,6 @@
 import { Suspense, useEffect, useState } from 'react'
 import { DAILY_GAMES, GAMES, route, StatsPage } from './games'
-import { currentStreak, dateKey, getDailyResult, puzzleNumber, type DailyGame } from './lib/daily'
+import { currentStreak, dailySlot, dateKey, getDailyResult, puzzleNumber, type DailyGame } from './lib/daily'
 import HowToPlay from './lib/HowToPlay'
 import { useI18n } from './lib/context'
 import { LanguageSelector } from './lib/i18n'
@@ -98,8 +98,7 @@ export default function App() {
         </p>
         <div className="daily-cards">
           {DAILY_GAMES.map((id) => {
-            // word games have a separate series per language
-            const slot = id === 'sudoku' ? id : `${id}-${lang}`
+            const slot = dailySlot(id, lang)
             const today = dateKey()
             const result = getDailyResult(slot, today)
             const streak = currentStreak(slot, today)

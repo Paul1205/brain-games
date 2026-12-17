@@ -35,7 +35,7 @@ test('hub lists the daily puzzles and every game', async ({ page }) => {
   await page.clock.setFixedTime(DAY_ONE)
   await page.goto('./')
   await expect(page.getByRole('heading', { name: 'Brain Games', level: 1 })).toBeVisible()
-  await expect(page.locator('.daily-card')).toHaveCount(4)
+  await expect(page.locator('.daily-card')).toHaveCount(5)
   await expect(page.locator('.daily-card .daily-badge').first()).toHaveText('#1')
   await expect(page.locator('.game-card')).toHaveCount(6)
 })
@@ -101,12 +101,12 @@ test('daily trivia: one go, kept across a reload, then a share of one square per
   await page.goto('./#/daily/trivia')
   // day one's answers, pinned in src/games/trivia/daily.test.ts
   const right = ['7', 'Neil Armstrong', 'Italy', 'Miguel de Cervantes', 'Fe']
-  const options = page.locator('.options .option')
-  const answerRight = (k: number) => options.filter({ hasText: new RegExp(`^${right[k]}$`) }).click()
+  const options = page.locator('.options')
+  const answerRight = (k: number) => options.getByRole('button', { name: right[k], exact: true }).click()
   await page.getByRole('button', { name: 'Start' }).click()
   await answerRight(0)
   await page.getByRole('button', { name: 'Next question' }).click()
-  await options.filter({ hasNotText: new RegExp(`^${right[1]}$`) }).first().click()
+  await page.locator('.options .option').filter({ hasNotText: right[1] }).first().click()
   await expect(page.locator('.option.incorrect')).toHaveCount(1)
 
   // a reload doesn't give the wrong answer back: it carries on with question 3
@@ -135,6 +135,62 @@ test('daily trivia: one go, kept across a reload, then a share of one square per
   await expect(page.getByRole('button', { name: 'Start' })).toHaveCount(0)
   await page.goto('./')
   await expect(page.locator('.daily-card.solved')).toContainText('Daily Trivia')
+})
+
+test('daily scramble: help and give-ups show in the share, and a reload keeps the clue taken', async ({ page }) => {
+  await captureShares(page)
+  await page.clock.setFixedTime(DAY_ONE)
+  await page.goto('./#/daily/scramble')
+  // day one's English words, pinned in src/games/scramble/daily.test.ts
+  const input = page.getByRole('textbox', { name: 'Your answer' })
+  const solve = async (word: string, last = false) => {
+    await input.fill(word)
+    await input.press('Enter')
+    await page.getByRole('button', { name: last ? 'See results' : 'Next word' }).click()
+  }
+  await solve('SEAL')
+  await page.getByRole('button', { name: 'Show clue' }).click()
+  await page.reload() // the clue stays taken: RUGBY still counts as helped
+  await expect(page.getByText('Word 2/5')).toBeVisible()
+  await expect(page.locator('.clue')).toBeVisible()
+  await solve('RUGBY')
+  await page.getByRole('button', { name: 'Give up' }).click()
+  await page.getByRole('button', { name: 'Next word' }).click()
+  await solve('SUNSET')
+  await solve('STOCKHOLM', true)
+
+  const card = page.getByRole('dialog', { name: 'Solved!' })
+  await expect(card).toContainText('4 of 5 words solved')
+  await card.getByRole('button', { name: 'Share result' }).click()
+  await expect.poll(() => shared(page)).toHaveLength(1)
+  const [text] = await shared(page)
+  expect(text).toContain('Daily Scramble #1 ✅\n🟩🟨🟥🟩🟩\n')
+  expect(text).not.toMatch(/SEAL|RUGBY|OXYGEN/)
+  await page.reload()
+  await expect(page.locator('.daily-banner.solved')).toContainText('4 of 5 words solved')
+})
+
+test('practice trivia: number keys answer, 50:50 takes away two wrong answers once, and categories add up on the stats page', async ({ page }) => {
+  await page.goto('./#/trivia')
+  await page.getByRole('button', { name: '🎲 Mixed bag' }).click()
+  const fifty = page.getByRole('button', { name: /^50:50/ })
+  await fifty.click()
+  await expect(page.locator('.option.removed')).toHaveCount(2)
+  await expect(fifty).toBeDisabled()
+  await page.keyboard.press('1')
+  await expect(page.locator('.feedback')).toBeVisible()
+  await expect(page.locator('.feedback .report-link')).toHaveAttribute('href', /github\.com\/Paul1205\/brain-games\/issues\/new\?title=Trivia/)
+  await page.keyboard.press('Enter')
+  await expect(page.getByText('Question 2/10')).toBeVisible()
+  await expect(page.locator('.option.removed')).toHaveCount(0)
+  await expect(fifty).toBeDisabled() // once a round
+  await page.keyboard.press('3')
+  await expect(page.locator('.feedback')).toBeVisible()
+
+  await page.goto('./#/stats')
+  const cats = page.getByRole('region', { name: 'Trivia by category' })
+  const counted = await cats.locator('.cat-pct').allTextContents()
+  expect(counted.reduce((n, s) => n + Number(/of (\d+)\)/.exec(s)![1]), 0)).toBe(2)
 })
 
 test('sudoku: a digit typed right after clicking a square goes into that square', async ({ page }) => {

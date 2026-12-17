@@ -79,6 +79,12 @@ describe('share text', () => {
     expect(text).toBe('Daily Sudoku #1 ✅\n⏱ 10:00 · Mistakes: 2 · Hints: 0\nhttps://example.test/#/daily/sudoku')
   })
 
+  it('shares a scramble day as one square per word', () => {
+    vi.stubGlobal('location', { origin: 'https://example.test', pathname: '/' })
+    const text = dailyShareText(t, 'scramble', 9, { seconds: 95, mistakes: 1, helps: 2, grid: '🟩🟨🟩🟥🟩' }, 1)
+    expect(text).toBe('Daily Scramble #9 ✅\n🟩🟨🟩🟥🟩\n⏱ 1:35 · 4 of 5 words solved\nhttps://example.test/#/daily/scramble')
+  })
+
   it('shares a trivia day as one square per question and the score', () => {
     vi.stubGlobal('location', { origin: 'https://example.test', pathname: '/' })
     const text = dailyShareText(t, 'trivia', 7, { seconds: 52, mistakes: 1, helps: 1, grid: '🟩🟩🟥🟩🟩' }, 2)

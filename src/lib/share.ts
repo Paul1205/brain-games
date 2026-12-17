@@ -10,7 +10,9 @@ export function dailyShareText(t: Translate, game: DailyGame, n: number, result:
       ? `${t('sudoku.mistakes', { n: result.mistakes })} · ${t('daily.hints', { n: result.helps })}`
       : game === 'trivia'
         ? triviaScore(t, result)
-        : t('daily.revealed', { n: result.helps })
+        : game === 'scramble'
+          ? scrambleScore(t, result)
+          : t('daily.revealed', { n: result.helps })
   const url = `${location.origin}${location.pathname}#/daily/${game}`
   return [`${title} ✅`, result.grid ?? '', `⏱ ${formatTime(result.seconds)} · ${detail}`, streak > 1 ? t('daily.streak', { n: streak }) : '', url]
     .filter(Boolean)
@@ -21,6 +23,12 @@ export function dailyShareText(t: Translate, game: DailyGame, n: number, result:
 export function triviaScore(t: Translate, result: DailyResult): string {
   const total = [...(result.grid ?? '')].length
   return t('trivia.correctOf', { c: total - result.mistakes, t: total })
+}
+
+/** "4 of 5 words solved", from the result's one square per word. */
+export function scrambleScore(t: Translate, result: DailyResult): string {
+  const total = [...(result.grid ?? '')].length
+  return t('scr.dailyScore', { c: total - result.mistakes, t: total })
 }
 
 /** Phones get the native share sheet; desktops copy to the clipboard. Resolves to what happened. */

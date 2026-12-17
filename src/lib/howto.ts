@@ -115,6 +115,7 @@ export const GUIDES: Record<GameId, Record<Lang, Guide>> = {
       steps: [
         'Type your answer and press Enter. Each word is worth 10 points.',
         'Showing the clue costs 2 points, and so does each revealed letter.',
+        'Daily Scramble gives everyone the same five words each day, shortest first. Your score and the squares you share show which words needed help.',
       ],
     },
     ro: {
@@ -122,6 +123,7 @@ export const GUIDES: Record<GameId, Record<Lang, Guide>> = {
       steps: [
         'Scrie răspunsul și apasă Enter. Fiecare cuvânt valorează 10 puncte. Cuvintele se scriu fără diacritice.',
         'Indiciul costă 2 puncte, la fel și fiecare literă dezvăluită.',
+        'Anagrama zilei le dă tuturor aceleași cinci cuvinte în fiecare zi, de la cel mai scurt. Scorul și pătratele pe care le distribui arată la ce cuvinte ai avut nevoie de ajutor.',
       ],
     },
   },

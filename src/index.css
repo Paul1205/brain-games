@@ -216,6 +216,15 @@ kbd { font-size: 0.75em; opacity: 0.7; border: 1px solid currentColor; border-ra
 .option.correct { background: var(--good-soft); border-color: var(--good); opacity: 1; }
 .option.incorrect { background: var(--bad-soft); border-color: var(--bad); opacity: 1; }
 .option.dim { opacity: 0.45; }
+.option.removed { opacity: 0.2; text-decoration: line-through; }
+.option { position: relative; }
+.key-hint {
+  position: absolute; top: 0.35rem; left: 0.5rem; font: 600 0.7rem/1 var(--font, inherit); color: var(--muted);
+  border: 1px solid var(--border); border-radius: 4px; padding: 0.1rem 0.3rem;
+}
+@media (hover: none) { .key-hint { display: none; } }
+.lifeline { margin-left: auto; font-weight: 700; }
+.report-link { display: inline-block; margin-top: 0.5rem; font-size: 0.85rem; color: var(--muted); }
 @media (max-width: 520px) { .options:not(.two) { grid-template-columns: 1fr; } }
 .streak { color: var(--bad-text); font-weight: 600; }
 .fact-card {
@@ -401,3 +410,12 @@ a.cal-day:hover { outline: 2px solid var(--accent); outline-offset: 1px; }
 .stats-backup .actions { justify-content: flex-start; }
 .stats-backup .banner { margin-top: 0.75rem; text-align: left; }
 .banner.error { background: var(--bad-soft); border: 1px solid var(--bad); }
+
+/* stats: trivia by category */
+.trivia-cats { width: 100%; }
+.cat-bars { list-style: none; padding: 0; margin: 0 0 0.5rem; display: grid; gap: 0.45rem; }
+.cat-bars li { display: grid; grid-template-columns: 9rem 1fr 7.5rem; gap: 0.6rem; align-items: center; }
+.cat-bar { height: 0.6rem; background: var(--surface-2); border-radius: 0.3rem; overflow: hidden; }
+.cat-bar span { display: block; height: 100%; background: var(--accent); }
+.cat-pct { font-variant-numeric: tabular-nums; text-align: right; }
+@media (max-width: 480px) { .cat-bars li { grid-template-columns: 6.5rem 1fr 6.5rem; font-size: 0.9rem; } }

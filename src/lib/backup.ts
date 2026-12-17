@@ -1,6 +1,7 @@
 import { isDailyResult } from './daily'
 import { cleanStats, type GameStats } from './stats'
 import { isPlainObject } from './storage'
+import { cleanTally, mergeTally } from './triviaTally'
 
 /**
  * Backing up and restoring everything the site saves, as a file. Progress lives only in this
@@ -13,7 +14,7 @@ import { isPlainObject } from './storage'
 
 const PREFIX = 'brain-games:'
 /** The keys a backup may carry; anything else in a file is ignored. */
-const KEYS = /^brain-games:(stats:v1|daily:[a-z]+(-[a-z]{2})?|daily-progress:[a-z]+(-[a-z]{2})?(:archive)?|lang|howto-closed:[a-z]+)$/
+const KEYS = /^brain-games:(stats:v1|trivia-categories|daily:[a-z]+(-[a-z]{2})?|daily-progress:[a-z]+(-[a-z]{2})?(:archive)?|lang|howto-closed:[a-z]+)$/
 const MAX_FILE = 2_000_000
 
 export interface Backup {
@@ -100,6 +101,9 @@ export function restoreBackup(text: string): RestoreSummary {
         merged[id] = next
       }
       writes.push([key, JSON.stringify(merged)])
+    } else if (name === 'trivia-categories') {
+      const merged = mergeTally(cleanTally(parse(local)), cleanTally(value))
+      if (Object.keys(merged).length) writes.push([key, JSON.stringify(merged)])
     } else if (name.startsWith('daily:')) {
       if (!isPlainObject(value)) continue
       const mine = parse(local)

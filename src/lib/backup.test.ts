@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { BackupError, createBackup, restoreBackup } from './backup'
+import { cleanTally, getTally, mergeTally, recordAnswer, TALLY_KEY } from './triviaTally'
 
 const store = new Map<string, string>()
 beforeEach(() => {
@@ -79,5 +80,29 @@ describe('backup', () => {
       expect(() => restoreBackup(text)).toThrow(BackupError)
     }
     expect(() => restoreBackup('x'.repeat(2_000_001))).toThrow(new BackupError('tooBig'))
+  })
+})
+
+describe('trivia category tally', () => {
+  it('counts answers per category, and reads damaged data as nothing', () => {
+    recordAnswer('science', true)
+    recordAnswer('science', false)
+    recordAnswer('arts', true)
+    expect(getTally()).toEqual({ science: { asked: 2, right: 1 }, arts: { asked: 1, right: 1 } })
+    expect(cleanTally({ x1: { asked: 1, right: 0 }, history: { asked: 1, right: 2 }, sports: 'no', general: { asked: 3, right: 3 } })).toEqual({
+      general: { asked: 3, right: 3 },
+    })
+    store.set(TALLY_KEY, '{oops')
+    expect(getTally()).toEqual({})
+  })
+
+  it('is backed up, and a restore keeps the fuller record per category', () => {
+    store.set(TALLY_KEY, JSON.stringify({ science: { asked: 10, right: 7 }, arts: { asked: 2, right: 1 } }))
+    const file = JSON.stringify(createBackup())
+    expect(file).toContain('trivia-categories')
+    store.set(TALLY_KEY, JSON.stringify({ science: { asked: 4, right: 4 }, sports: { asked: 5, right: 2 } }))
+    restoreBackup(file)
+    expect(get(TALLY_KEY)).toEqual({ science: { asked: 10, right: 7 }, arts: { asked: 2, right: 1 }, sports: { asked: 5, right: 2 } })
+    expect(mergeTally({}, {})).toEqual({})
   })
 })

@@ -1,14 +1,21 @@
 import { useState } from 'react'
 import { useI18n } from '../../lib/context'
-import { sample } from '../../lib/random'
+import { loadSeen, pickRound, saveSeen } from '../../lib/rotation'
 import { getStats, recordResult } from '../../lib/stats'
 import { FACT_CARDS } from './facts'
 
 const ROUND = 10
 
+/** Cards this device hasn't been shown yet, so all of them come up before any repeats. */
+function makeRound() {
+  const { picked, seen } = pickRound(FACT_CARDS, loadSeen('facts'), ROUND)
+  saveSeen('facts', seen)
+  return picked
+}
+
 export default function FactOrFiction() {
   const { lang, t } = useI18n()
-  const [cards, setCards] = useState(() => sample(FACT_CARDS, ROUND))
+  const [cards, setCards] = useState(makeRound)
   const [index, setIndex] = useState(0)
   const [guess, setGuess] = useState<boolean | null>(null)
   const [score, setScore] = useState(0)
@@ -35,7 +42,7 @@ export default function FactOrFiction() {
   }
 
   const restart = () => {
-    setCards(sample(FACT_CARDS, ROUND))
+    setCards(makeRound())
     setIndex(0)
     setGuess(null)
     setScore(0)

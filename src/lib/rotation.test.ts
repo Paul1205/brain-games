@@ -1,16 +1,22 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { seededRng } from '../../lib/random'
-import { CATEGORIES, QUESTIONS } from './questions'
-import { loadSeen, pickRound, questionId, saveSeen } from './rotation'
+import { FACT_CARDS } from '../games/facts/facts'
+import { CATEGORIES, QUESTIONS } from '../games/trivia/questions'
+import { seededRng } from './random'
+import { loadSeen, pickRound, questionId, saveSeen, type Rotatable } from './rotation'
 
 describe('trivia rotation', () => {
-  it('gives every question a distinct id', () => {
+  it('gives every question and fact card a distinct id', () => {
     expect(new Set(QUESTIONS.map(questionId)).size).toBe(QUESTIONS.length)
+    expect(new Set(FACT_CARDS.map(questionId)).size).toBe(FACT_CARDS.length)
   })
 
-  it.each([['all', QUESTIONS] as const, ...CATEGORIES.map((c) => [c, QUESTIONS.filter((q) => q.c === c)] as const)])(
+  it.each([
+    ['all', QUESTIONS] as const,
+    ...CATEGORIES.map((c) => [c, QUESTIONS.filter((q) => q.c === c)] as const),
+    ['fact cards', FACT_CARDS] as const,
+  ])(
     'asks every question once before repeating any (%s)',
-    (_name, pool) => {
+    (_name, pool: readonly Rotatable[]) => {
       const rng = seededRng(7)
       let seen = new Set<string>()
       const asked: string[] = []
@@ -41,7 +47,7 @@ describe('trivia rotation', () => {
   })
 })
 
-describe('saved trivia history', () => {
+describe('saved rotation history', () => {
   const store = new Map<string, string>()
   beforeEach(() => {
     store.clear()
@@ -52,12 +58,13 @@ describe('saved trivia history', () => {
   })
 
   it('round-trips, and reads damaged data as nothing seen', () => {
-    saveSeen(new Set(['a', 'b']))
-    expect(loadSeen()).toEqual(new Set(['a', 'b']))
+    saveSeen('trivia', new Set(['a', 'b']))
+    expect(loadSeen('trivia')).toEqual(new Set(['a', 'b']))
+    expect(loadSeen('facts')).toEqual(new Set()) // each game keeps its own
     for (const bad of ['not json', '[1,2]', '{"ids":"x"}', '{"ids":[1,null,"c"]}']) {
       store.set('brain-games:trivia-seen', bad)
-      expect([...loadSeen()].every((id) => typeof id === 'string')).toBe(true)
+      expect([...loadSeen('trivia')].every((id) => typeof id === 'string')).toBe(true)
     }
-    expect(loadSeen()).toEqual(new Set(['c']))
+    expect(loadSeen('trivia')).toEqual(new Set(['c']))
   })
 })

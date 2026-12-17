@@ -10,7 +10,15 @@ import { isCount, isPlainObject, readJsonObject } from './storage'
  * puzzles too — engine.test.ts pins today's output so that can't happen by accident.
  */
 
-export type DailyGame = 'sudoku' | 'crossword' | 'mini'
+export type DailyGame = 'sudoku' | 'crossword' | 'mini' | 'trivia'
+
+/**
+ * Where a daily series' results and streak are kept. Word puzzles have a separate series per
+ * language (different word banks); Sudoku and Trivia (the same questions in both) have one.
+ */
+export function dailySlot(game: DailyGame, lang: string): string {
+  return game === 'sudoku' || game === 'trivia' ? game : `${game}-${lang}`
+}
 
 /** Puzzle #1 is on this date. */
 const EPOCH_UTC = Date.UTC(2026, 11, 11)
@@ -72,9 +80,9 @@ export function formatCountdown(ms: number): string {
 
 export interface DailyResult {
   seconds: number
-  /** Sudoku: wrong entries. Crossword: unused (0). */
+  /** Sudoku: wrong entries. Trivia: wrong answers. Crossword: unused (0). */
   mistakes: number
-  /** Sudoku hints, or crossword squares revealed. */
+  /** Sudoku hints, or crossword squares revealed. Trivia: wrong answers again, so only a perfect day counts as unaided. */
   helps: number
   /** Emoji picture of how the solve went, for sharing (e.g. 🟩 solved unaided, 🟨 needed help). */
   grid?: string

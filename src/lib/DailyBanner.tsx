@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { useI18n } from './context'
 import { currentStreak, dateKey as todayKey, formatCountdown, msUntilTomorrow, puzzleNumber, type DailyGame, type DailyResult } from './daily'
 import { addDays } from './history'
-import { dailyShareText, shareText } from './share'
+import { dailyShareText, shareText, triviaScore } from './share'
 import { formatTime } from './stats'
 
 interface Props {
@@ -77,7 +77,9 @@ export default function DailyBanner({ game, slot, dateKey, result, archive = fal
             ✅ {t('daily.solvedIn', { time: formatTime(result.seconds) })}
             {game === 'sudoku'
               ? ` · ${t('sudoku.mistakes', { n: result.mistakes })} · ${t('daily.hints', { n: result.helps })}`
-              : result.helps
+              : game === 'trivia'
+                ? ` · ${triviaScore(t, result)}`
+                : result.helps
                 ? ` · ${t('daily.revealed', { n: result.helps })}`
                 : ''}
           </span>

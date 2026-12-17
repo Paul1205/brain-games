@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { DAILY_GAMES, GAMES } from '../games'
 import { useI18n } from '../lib/context'
-import { dateKey, getDailyResults, type DailyGame } from '../lib/daily'
-import { calendar, summarize, type SeriesSummary } from '../lib/history'
+import { dailySlot, dateKey, getDailyResults, type DailyGame } from '../lib/daily'
+import { calendar, summarize, type DayState, type SeriesSummary } from '../lib/history'
 import { formatTime, getStats, type GameStats } from '../lib/stats'
 import Backup from './Backup'
 
@@ -25,8 +25,7 @@ export default function Stats() {
   const time = (s: number | undefined) => (s === undefined ? t('stats.noTime') : formatTime(s))
 
   const series = DAILY_GAMES.map((id) => {
-    // word games have a separate series per language, as on the home page
-    const results = getDailyResults(id === 'sudoku' ? id : `${id}-${lang}`)
+    const results = getDailyResults(dailySlot(id, lang))
     return { id, results, summary: summarize(results, today) }
   })
   const games = GAMES.map((g) => ({ ...g, stats: getStats(g.id) }))
@@ -54,12 +53,12 @@ export default function Stats() {
                   <Tile label={t('stats.solved')} value={summary.solved} />
                   <Tile label={t('stats.current')} value={t('stats.days', { n: summary.current })} />
                   <Tile label={t('stats.bestStreak')} value={t('stats.days', { n: summary.best })} />
-                  <Tile label={t('stats.unaided')} value={summary.unaided} />
+                  <Tile label={t(id === 'trivia' ? 'stats.perfect' : 'stats.unaided')} value={summary.unaided} />
                   <Tile label={t('stats.bestTime')} value={time(summary.bestTime)} />
                   <Tile label={t('stats.avgTime')} value={time(summary.avgTime)} />
                 </dl>
                 <Calendar game={id} results={results} today={today} day={day} time={time} />
-                <SolveTimes summary={summary} day={day} />
+                <SolveTimes game={id} summary={summary} day={day} />
               </>
             )}
           </section>
@@ -124,7 +123,7 @@ function Calendar({ game, results, today, day, time }: {
   const { t } = useI18n()
   const weeks = calendar(results, WEEKS, today)
   const label = (d: (typeof weeks)[number][number]) =>
-    `${day(d.date)}: ${t(`stats.state.${d.state}`)}${d.seconds !== undefined ? ` (${time(d.seconds)})` : ''}`
+    `${day(d.date)}: ${t(stateKey(game, d.state))}${d.seconds !== undefined ? ` (${time(d.seconds)})` : ''}`
   return (
     <figure className="stats-calendar">
       <figcaption className="muted">{t('stats.calendar', { n: WEEKS })}</figcaption>
@@ -153,8 +152,8 @@ function Calendar({ game, results, today, day, time }: {
         )}
       </div>
       <div className="cal-legend" aria-hidden>
-        <span><i className="cal-day unaided" /> {t('stats.state.unaided')}</span>
-        <span><i className="cal-day helped" /> {t('stats.state.helped')}</span>
+        <span><i className="cal-day unaided" /> {t(stateKey(game, 'unaided'))}</span>
+        <span><i className="cal-day helped" /> {t(stateKey(game, 'helped'))}</span>
         <span><i className="cal-day late" /> {t('stats.state.late')}</span>
         <span><i className="cal-day missed" /> {t('stats.state.missed')}</span>
       </div>
@@ -162,7 +161,14 @@ function Calendar({ game, results, today, day, time }: {
   )
 }
 
-function SolveTimes({ summary, day }: { summary: SeriesSummary; day: (key: string) => string }) {
+/** A trivia day isn't "helped": its colours mean every answer right, or not. */
+function stateKey(game: DailyGame, state: DayState) {
+  if (game === 'trivia' && state === 'unaided') return 'stats.state.perfect'
+  if (game === 'trivia' && state === 'helped') return 'stats.state.imperfect'
+  return `stats.state.${state}` as const
+}
+
+function SolveTimes({ game, summary, day }: { game: DailyGame; summary: SeriesSummary; day: (key: string) => string }) {
   const { t } = useI18n()
   const recent = summary.solves.slice(-RECENT)
   const max = Math.max(...recent.map((s) => s.seconds), 1)
@@ -173,7 +179,7 @@ function SolveTimes({ summary, day }: { summary: SeriesSummary; day: (key: strin
       </figcaption>
       <ol className="time-bars">
         {recent.map((s) => {
-          const label = `${day(s.date)}: ${formatTime(s.seconds)}, ${t(`stats.state.${s.unaided ? 'unaided' : 'helped'}`)}`
+          const label = `${day(s.date)}: ${formatTime(s.seconds)}, ${t(stateKey(game, s.unaided ? 'unaided' : 'helped'))}`
           return (
             <li key={s.date} title={label} aria-label={label}>
               <span className={`bar ${s.unaided ? 'unaided' : 'helped'}`} style={{ height: `${Math.max(4, (s.seconds / max) * 100)}%` }} />

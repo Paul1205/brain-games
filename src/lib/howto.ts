@@ -75,19 +75,21 @@ export const GUIDES: Record<GameId, Record<Lang, Guide>> = {
   },
   trivia: {
     en: {
-      goal: 'Answer ten multiple-choice questions before the timer runs out.',
+      goal: 'Answer multiple-choice questions before the timer runs out: ten a round, or five in Daily Trivia.',
       steps: [
         'Each correct answer is worth 100 points, plus up to 100 more for answering quickly.',
         'Three or more correct answers in a row multiply your points by 1.5.',
         'Pick a category, or “Mixed bag” for a bit of everything.',
+        'Daily Trivia asks everyone the same five questions each day, one from each of five categories, and you get one go.',
       ],
     },
     ro: {
-      goal: 'Răspunde la zece întrebări cu variante înainte să expire timpul.',
+      goal: 'Răspunde la întrebări cu variante înainte să expire timpul: zece într-o rundă sau cinci la Trivia zilei.',
       steps: [
         'Fiecare răspuns corect valorează 100 de puncte, plus până la 100 în plus dacă răspunzi repede.',
         'Trei sau mai multe răspunsuri corecte la rând îți înmulțesc punctele cu 1,5.',
         'Alege o categorie sau „Amestec” pentru câte puțin din toate.',
+        'Trivia zilei pune tuturor aceleași cinci întrebări în fiecare zi, câte una din cinci categorii, și ai o singură încercare.',
       ],
     },
   },

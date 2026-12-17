@@ -38,7 +38,7 @@ describe('trivia questions', () => {
 
 describe('fact cards', () => {
   it('are numerous, balanced and translated', () => {
-    expect(FACT_CARDS.length).toBeGreaterThanOrEqual(70)
+    expect(FACT_CARDS.length).toBeGreaterThanOrEqual(200)
     const facts = FACT_CARDS.filter((f) => f.isFact).length
     expect(Math.abs(facts - (FACT_CARDS.length - facts))).toBeLessThanOrEqual(4)
     for (const lang of langs) {

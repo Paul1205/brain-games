@@ -1,10 +1,22 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useI18n } from '../../lib/context'
-import { loadSeen, pickRound, saveSeen } from '../../lib/rotation'
+import { answerKey } from '../../lib/keys'
+import { reportUrl } from '../../lib/report'
+import { loadSeen, pickRound, questionId, saveSeen } from '../../lib/rotation'
 import { getStats, recordResult } from '../../lib/stats'
-import { FACT_CARDS } from './facts'
+import { FACT_CARDS, type FactCard } from './facts'
 
 const ROUND = 10
+
+function factReport(card: FactCard): string {
+  const verdict = card.isFact ? 'fact' : 'fiction'
+  return reportUrl(`Fact or Fiction: ${card.en[0]}`, [
+    `Card \`${questionId(card)}\` (${verdict})`,
+    '',
+    `EN: ${card.en[0]} — ${card.en[1]}`,
+    `RO: ${card.ro[0]} — ${card.ro[1]}`,
+  ])
+}
 
 /** Cards this device hasn't been shown yet, so all of them come up before any repeats. */
 function makeRound() {
@@ -40,6 +52,20 @@ export default function FactOrFiction() {
       setGuess(null)
     }
   }
+
+  // 1 = fact, 2 = fiction, matching the buttons left to right
+  useEffect(() => {
+    if (finished || guess !== null) return
+    const onKey = (e: KeyboardEvent) => {
+      const k = answerKey(e, 2)
+      if (k === undefined) return
+      e.preventDefault()
+      setGuess(k === 0)
+      if ((k === 0) === card.isFact) setScore((s) => s + 1)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [finished, guess, card])
 
   const restart = () => {
     setCards(makeRound())
@@ -85,15 +111,24 @@ export default function FactOrFiction() {
             <p className="explanation">
               <span className="star">★</span> {explanation}
             </p>
+            <a className="report-link" href={factReport(card)} target="_blank" rel="noopener noreferrer">
+              {t('report.fact')}
+            </a>
           </div>
         )}
       </div>
       {guess === null ? (
         <div className="options two">
           <button className="option fact-btn" onClick={() => answer(true)}>
+            <kbd className="key-hint" aria-hidden>
+              1
+            </kbd>
             {t('facts.fact')}
           </button>
           <button className="option fiction-btn" onClick={() => answer(false)}>
+            <kbd className="key-hint" aria-hidden>
+              2
+            </kbd>
             {t('facts.fiction')}
           </button>
         </div>

@@ -10,7 +10,7 @@ import { isCount, isPlainObject, readJsonObject } from './storage'
  * puzzles too — engine.test.ts pins today's output so that can't happen by accident.
  */
 
-export type DailyGame = 'sudoku' | 'crossword' | 'mini' | 'trivia'
+export type DailyGame = 'sudoku' | 'crossword' | 'mini' | 'trivia' | 'scramble'
 
 /**
  * Where a daily series' results and streak are kept. Word puzzles have a separate series per
@@ -80,7 +80,7 @@ export function formatCountdown(ms: number): string {
 
 export interface DailyResult {
   seconds: number
-  /** Sudoku: wrong entries. Trivia: wrong answers. Crossword: unused (0). */
+  /** Sudoku: wrong entries. Trivia: wrong answers. Scramble: words given up. Crossword: unused (0). */
   mistakes: number
   /** Sudoku hints, or crossword squares revealed. Trivia: wrong answers again, so only a perfect day counts as unaided. */
   helps: number

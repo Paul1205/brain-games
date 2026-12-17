@@ -10,8 +10,8 @@ const placeholders = (s: string) => [...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1
 
 describe('trivia questions', () => {
   it('has a healthy pool in every category', () => {
-    expect(QUESTIONS.length).toBeGreaterThanOrEqual(300)
-    for (const c of CATEGORIES) expect(QUESTIONS.filter((q) => q.c === c).length).toBeGreaterThanOrEqual(50)
+    expect(QUESTIONS.length).toBeGreaterThanOrEqual(600)
+    for (const c of CATEGORIES) expect(QUESTIONS.filter((q) => q.c === c).length).toBeGreaterThanOrEqual(95)
   })
 
   it('every question is translated with four distinct answers and no duplicates', () => {

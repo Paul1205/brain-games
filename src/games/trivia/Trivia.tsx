@@ -1,11 +1,11 @@
-import { useState } from 'react'
+import { useCallback, useState } from 'react'
 import { useI18n } from '../../lib/context'
 import { shuffle } from '../../lib/random'
 import { getStats, recordResult } from '../../lib/stats'
 import DailyTrivia from './DailyTrivia'
 import { CATEGORIES, QUESTIONS, type CategoryId } from './questions'
 import QuestionView from './QuestionView'
-import { answer, newRound, nextQuestion, SECONDS, useQuestionTimer, type Round } from './round'
+import { answer, fiftyFifty, newRound, nextQuestion, SECONDS, useCategoryTally, useQuestionTimer, type Round } from './round'
 import { loadSeen, pickRound, saveSeen } from '../../lib/rotation'
 
 const ROUND = 10
@@ -14,7 +14,10 @@ function makeRound(cat: CategoryId | 'all'): Round {
   const pool = cat === 'all' ? QUESTIONS : QUESTIONS.filter((q) => q.c === cat)
   const { picked, seen } = pickRound(pool, loadSeen('trivia'), ROUND)
   saveSeen('trivia', seen)
-  return newRound(picked.map((q) => ({ ...q, order: shuffle([0, 1, 2, 3]) })))
+  return newRound(
+    picked.map((q) => ({ ...q, order: shuffle([0, 1, 2, 3]) })),
+    { lifeline: true },
+  )
 }
 
 export default function Trivia({ daily = false, date }: { daily?: boolean; date?: string }) {
@@ -28,6 +31,8 @@ function PracticeTrivia() {
   const [finished, setFinished] = useState(false)
 
   useQuestionTimer(round, setRound, finished)
+  useCategoryTally(round)
+  const pick = useCallback((i: number) => setRound((r) => r && answer(r, i)), [])
 
   const begin = (cat: CategoryId | 'all') => {
     setCategory(cat)
@@ -85,7 +90,7 @@ function PracticeTrivia() {
 
   return (
     <div className="game trivia">
-      <QuestionView round={round} onPick={(i) => setRound((r) => r && answer(r, i))} onNext={next} />
+      <QuestionView round={round} onPick={pick} onNext={next} onFiftyFifty={() => setRound((r) => r && fiftyFifty(r))} />
     </div>
   )
 }

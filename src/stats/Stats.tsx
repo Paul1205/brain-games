@@ -4,6 +4,8 @@ import { useI18n } from '../lib/context'
 import { dailySlot, dateKey, getDailyResults, type DailyGame } from '../lib/daily'
 import { calendar, summarize, type DayState, type SeriesSummary } from '../lib/history'
 import { formatTime, getStats, type GameStats } from '../lib/stats'
+import { CATEGORIES } from '../games/trivia/categories'
+import { getTally } from '../lib/triviaTally'
 import Backup from './Backup'
 
 const WEEKS = 6
@@ -95,6 +97,8 @@ export default function Stats() {
           </tbody>
         </table>
       </div>
+
+      <TriviaCategories />
 
       <Backup onRestored={() => setRestored((n) => n + 1)} />
     </div>
@@ -191,6 +195,32 @@ function SolveTimes({ game, summary, day }: { game: DailyGame; summary: SeriesSu
         })}
       </ol>
     </figure>
+  )
+}
+
+/** How often each trivia category is answered right: where you're strong, and where you're not. */
+function TriviaCategories() {
+  const { t } = useI18n()
+  const tally = getTally()
+  const rows = CATEGORIES.filter((c) => tally[c]?.asked).map((c) => ({ c, ...tally[c], pct: Math.round((tally[c].right / tally[c].asked) * 100) }))
+  if (!rows.length) return null
+  const weakest = rows.length > 1 ? rows.reduce((a, b) => (b.pct < a.pct ? b : a)) : undefined
+  return (
+    <section className="trivia-cats" aria-labelledby="stats-cats">
+      <h2 id="stats-cats">{t('stats.categories')}</h2>
+      <ul className="cat-bars">
+        {rows.map((r) => (
+          <li key={r.c}>
+            <span className="cat-name">{t(`cat.${r.c}`)}</span>
+            <span className="cat-bar" aria-hidden>
+              <span style={{ width: `${r.pct}%` }} />
+            </span>
+            <span className="cat-pct">{t('stats.catScore', { p: r.pct, r: r.right, n: r.asked })}</span>
+          </li>
+        ))}
+      </ul>
+      {weakest && weakest.pct < 100 && <p className="muted">{t('stats.weakest', { c: t(`cat.${weakest.c}`) })}</p>}
+    </section>
   )
 }
 

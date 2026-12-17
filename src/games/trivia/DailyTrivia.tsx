@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import DailyBanner from '../../lib/DailyBanner'
 import SolvedCard from '../../lib/SolvedCard'
 import { launchConfetti } from '../../lib/confetti'
@@ -7,7 +7,7 @@ import { clearProgress, dateKey, getDailyResult, loadProgress, saveDailyResult, 
 import { questionId } from '../../lib/rotation'
 import { dailyTriviaQuestions, DAILY_QUESTIONS, triviaShareGrid, type DailyQuestion } from './daily'
 import QuestionView from './QuestionView'
-import { answer, newRound, nextQuestion, SECONDS, useQuestionTimer, type Round } from './round'
+import { answer, newRound, nextQuestion, SECONDS, useCategoryTally, useQuestionTimer, type Round } from './round'
 
 /** One series for both languages: the questions are the same, only their wording differs. */
 const SLOT = 'trivia'
@@ -60,6 +60,8 @@ export default function DailyTrivia({ date }: { date?: string }) {
   const [showCard, setShowCard] = useState(false)
 
   useQuestionTimer(round, setRound, Boolean(result))
+  useCategoryTally(round)
+  const pick = useCallback((i: number) => setRound((r) => r && answer(r, i)), [])
 
   // keep each answer the moment it's given (the timer running out counts as one); the last one
   // records the day's result straight away, before the results are even opened
@@ -136,7 +138,7 @@ export default function DailyTrivia({ date }: { date?: string }) {
   return (
     <div className="game trivia">
       {banner}
-      <QuestionView round={round} onPick={(i) => setRound((r) => r && answer(r, i))} onNext={next} />
+      <QuestionView round={round} onPick={pick} onNext={next} />
     </div>
   )
 }

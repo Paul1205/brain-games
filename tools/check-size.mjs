@@ -22,7 +22,6 @@ const BUDGET = {
  * question bank (610 questions × 2 languages, with notes), fetched only when Trivia is opened and
  * kept by the offline cache afterwards. Downloading just the player's language would halve it.
  */
-const CHUNK_BUDGET = [{ match: /^assets\/Trivia-/, kb: 64 }]
 
 const dist = process.argv[2] ?? 'dist'
 const gz = (file) => gzipSync(readFileSync(join(dist, file)), { level: 9 }).length
@@ -50,7 +49,7 @@ const later = readdirSync(join(dist, 'assets'))
   .filter((f) => f.endsWith('.js') && !linked.includes(f))
   .map((f) => ({ f, bytes: gz(f) }))
   .sort((a, b) => b.bytes - a.bytes)
-for (const { f, bytes } of later) check(`on demand: ${f}`, bytes, CHUNK_BUDGET.find((c) => c.match.test(f))?.kb ?? BUDGET.onDemand)
+for (const { f, bytes } of later) check(`on demand: ${f}`, bytes, BUDGET.onDemand)
 
 const width = Math.max(...rows.map((r) => r.name.length))
 for (const r of rows) {

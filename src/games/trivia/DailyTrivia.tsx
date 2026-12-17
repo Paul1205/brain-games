@@ -5,10 +5,10 @@ import { launchConfetti } from '../../lib/confetti'
 import { useI18n } from '../../lib/context'
 import { focusOnMount } from '../../lib/focus'
 import { clearProgress, dateKey, getDailyResult, loadProgress, saveDailyResult, saveProgress, type DailyResult } from '../../lib/daily'
-import { questionId } from '../../lib/rotation'
-import { dailyTriviaQuestions, DAILY_QUESTIONS, triviaShareGrid, type DailyQuestion } from './daily'
+import { textOf, useBank, type Bank } from './bank'
+import { dailyTriviaQuestions, DAILY_QUESTIONS, triviaShareGrid } from './daily'
 import QuestionView from './QuestionView'
-import { answer, newRound, nextQuestion, SECONDS, useCategoryTally, useQuestionTimer, type Round } from './round'
+import { answer, newRound, nextQuestion, SECONDS, useCategoryTally, useQuestionTimer, type Round, type RoundQuestion } from './round'
 
 /** One series for both languages: the questions are the same, only their wording differs. */
 const SLOT = 'trivia'
@@ -37,19 +37,26 @@ function dailyResult(round: Round, archive: boolean): DailyResult {
   return { seconds: round.seconds, mistakes: wrong, helps: wrong, grid: triviaShareGrid(round.picks), ...(archive && { late: true }) }
 }
 
-function resume(questions: DailyQuestion[], p: Progress): Round {
+function resume(questions: RoundQuestion[], p: Progress): Round {
   const correct = p.picks.filter((i) => i === 0).length
   return { ...newRound(questions), index: p.picks.length, picks: p.picks, correct, score: p.score, streak: p.streak, seconds: p.seconds }
 }
 
 export default function DailyTrivia({ date }: { date?: string }) {
   const { lang, t } = useI18n()
+  const bank = useBank(lang)
+  return bank ? <Daily date={date} bank={bank} /> : <p className="muted loading">{t('loading')}</p>
+}
+
+function Daily({ date, bank }: { date?: string; bank: Bank }) {
+  const { t } = useI18n()
   const today = date ?? dateKey()
   const archive = Boolean(date)
   // an archive day keeps its own in-progress save, so it never replaces today's
   const progressSlot = archive ? `${SLOT}:archive` : SLOT
-  const questions = useMemo(() => dailyTriviaQuestions(today), [today])
-  const fingerprint = questions.map(questionId).join(',')
+  // the same ids and answer order in either language, so switching language keeps the round
+  const questions = useMemo(() => dailyTriviaQuestions(today, bank), [today, bank])
+  const fingerprint = questions.map((q) => q.id).join(',')
 
   const [result, setResult] = useState<DailyResult | undefined>(() => getDailyResult(SLOT, today))
   const [saved] = useState(() => {
@@ -102,11 +109,11 @@ export default function DailyTrivia({ date }: { date?: string }) {
           {questions.map((q, k) => {
             const right = marks[k] === '🟩'
             return (
-              <li key={questionId(q)}>
+              <li key={q.id}>
                 <span aria-hidden>{marks[k] ?? '⬜'}</span>
                 <span className="visually-hidden">{t(right ? 'trivia.reviewRight' : 'trivia.reviewWrong')}</span>
                 <span>
-                  {q[lang][0]} <b>{q[lang][1][0]}</b>
+                  {textOf(bank, q.id)[0]} <b>{textOf(bank, q.id)[1][0]}</b>
                 </span>
               </li>
             )
@@ -139,7 +146,7 @@ export default function DailyTrivia({ date }: { date?: string }) {
   return (
     <div className="game trivia">
       {banner}
-      <QuestionView round={round} onPick={pick} onNext={next} />
+      <QuestionView round={round} bank={bank} onPick={pick} onNext={next} />
     </div>
   )
 }

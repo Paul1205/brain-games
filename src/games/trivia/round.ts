@@ -1,13 +1,16 @@
 import { useEffect, useRef } from 'react'
 import { recordAnswer } from '../../lib/triviaTally'
-import type { Question } from './questions'
+import type { CategoryId } from './categories'
+
+/** A question in a round: its id (the text comes from the bank, in the current language), its
+ * category, and `order`, a shuffled permutation of answer indexes (0 = correct). */
+export type RoundQuestion = { id: string; c: CategoryId; order: number[] }
 
 export const SECONDS = 20
 
 /** One round of questions, played one at a time against the clock. Shared by practice and the daily. */
 export interface Round {
-  /** `order` is a shuffled permutation of answer indexes (0 = correct), shared by both languages. */
-  questions: (Question & { order: number[] })[]
+  questions: RoundQuestion[]
   index: number
   score: number
   correct: number

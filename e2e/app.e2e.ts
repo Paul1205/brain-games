@@ -228,6 +228,32 @@ test('practice trivia: number keys answer, 50:50 takes away two wrong answers on
   expect(counted.reduce((n, s) => n + Number(/of (\d+)\)/.exec(s)![1]), 0)).toBe(2)
 })
 
+test('trivia downloads only the questions in your language, and switching language mid-round keeps the round', async ({ page }) => {
+  const banks: string[] = []
+  page.on('response', (r) => {
+    if (/\/assets\/questions-[\w-]+\.js$/.test(r.url())) banks.push(r.url())
+  })
+  await page.goto('./#/trivia')
+  await page.getByRole('button', { name: '🎲 Mixed bag' }).click()
+  await page.locator('.options .option').first().click()
+  await page.getByRole('button', { name: /Next/ }).click()
+  await expect(page.getByText('Question 2/10')).toBeVisible()
+  const english = await page.locator('h2.question').textContent()
+  expect(banks).toHaveLength(1)
+  const [enBank] = banks
+  const body = await (await page.request.get(enBank)).text()
+  expect(body).toContain(english!)
+  expect(body).not.toMatch(/\bro:\[/)
+
+  await page.getByRole('group', { name: 'Language' }).getByRole('button', { name: 'RO' }).click()
+  await expect(page.getByText('Întrebarea 2/10')).toBeVisible()
+  await expect(page.locator('h2.question')).not.toHaveText(english!)
+  expect(banks).toHaveLength(2)
+  const ro = await (await page.request.get(banks[1])).text()
+  expect(ro).toContain((await page.locator('h2.question').textContent())!)
+  expect(ro).not.toContain(english!)
+})
+
 test('sudoku: a digit typed right after clicking a square goes into that square', async ({ page }) => {
   await page.goto('./#/sudoku')
   const cell = page.locator('.sudoku-board .cell.entry').first()

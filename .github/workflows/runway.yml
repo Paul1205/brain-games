@@ -1,0 +1,42 @@
+name: Daily content runway
+
+# Once a week, checks how many days of new daily puzzles are left (tools/runway.mjs). When a series
+# has fewer than 30, it opens an issue saying what to add, or updates the one already open, so new
+# content ships before the dailies start repeating (and well before the tests fail two weeks out).
+on:
+  schedule:
+    - cron: '17 6 * * 1' # Mondays, 06:17 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  runway:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci
+      - id: check
+        run: |
+          node tools/runway.mjs --days 30 --report "$RUNNER_TEMP/runway.md" | tee "$RUNNER_TEMP/runway.log"
+          grep '^low=' "$RUNNER_TEMP/runway.log" >> "$GITHUB_OUTPUT"
+      - name: Open or update the issue
+        if: steps.check.outputs.low != '0'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TITLE: Daily puzzles run out soon
+        run: |
+          number=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "in:title \"$TITLE\"" --json number,title \
+            --jq "map(select(.title == env.TITLE)) | first | .number // empty")
+          if [ -n "$number" ]; then
+            gh issue edit "$number" --repo "$GITHUB_REPOSITORY" --body-file "$RUNNER_TEMP/runway.md"
+          else
+            gh issue create --repo "$GITHUB_REPOSITORY" --title "$TITLE" --body-file "$RUNNER_TEMP/runway.md"
+          fi

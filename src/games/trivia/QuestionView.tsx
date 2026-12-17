@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import { useI18n } from '../../lib/context'
+import { focusOnMount } from '../../lib/focus'
 import { answerKey } from '../../lib/keys'
 import { reportUrl } from '../../lib/report'
 import { questionId } from '../../lib/rotation'
@@ -87,7 +88,7 @@ export default function QuestionView({
           <a className="report-link" href={triviaReport(q)} target="_blank" rel="noopener noreferrer">
             {t('report')}
           </a>
-          <button onClick={onNext} autoFocus>
+          <button onClick={onNext} ref={focusOnMount}>
             {round.index + 1 >= round.questions.length ? t('seeResults') : t('trivia.next')}
           </button>
         </div>

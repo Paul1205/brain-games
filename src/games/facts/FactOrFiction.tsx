@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useI18n } from '../../lib/context'
+import { focusOnMount } from '../../lib/focus'
 import { answerKey } from '../../lib/keys'
 import { reportUrl } from '../../lib/report'
 import { loadSeen, pickRound, questionId, saveSeen } from '../../lib/rotation'
@@ -134,7 +135,7 @@ export default function FactOrFiction() {
         </div>
       ) : (
         <div className="feedback">
-          <button onClick={next} autoFocus>
+          <button onClick={next} ref={focusOnMount}>
             {index + 1 >= cards.length ? t('seeResults') : t('facts.next')}
           </button>
         </div>
